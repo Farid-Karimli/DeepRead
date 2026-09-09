@@ -517,25 +517,31 @@ const RepoView = ({ tree, paperId, setPaperContentMatches, showPaperPage }: Repo
                 )}
             </div>
             <CandidateSnippetPills />
-            {currentFileContent ? <CodeViewer
-                ref={codeViewerRef}
-                code={currentFileContent}
-                highlightRanges={highlightRanges as { start: number; end: number; color: string }[]}
-                scrollFocusStart={scrollFocusRange?.start}
-                scrollFocusEnd={scrollFocusRange?.end}
-                onShowInPaper={handleShowInPaper}
-                filepath={currentPath}
-            /> : <div className="repo-tree__list">
-                {getCurrentFiles().map((file, index) => (
-                    <div key={index} className="repo-tree__row">
-                        {file.mode === '040000'
-                            ? <VscFolder className="repo-tree__icon repo-tree__icon--dir" />
-                            : <VscFile className="repo-tree__icon repo-tree__icon--file" />
-                        }
-                        <button style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => onEntryClick(file.path as string, file.url as string, file.mode !== "040000")} className="repo-tree__link">{file.path.split('/').pop()}</button>
+            <div className="repo-tree__body">
+                {currentFileContent ? (
+                    <CodeViewer
+                        ref={codeViewerRef}
+                        code={currentFileContent}
+                        highlightRanges={highlightRanges as { start: number; end: number; color: string }[]}
+                        scrollFocusStart={scrollFocusRange?.start}
+                        scrollFocusEnd={scrollFocusRange?.end}
+                        onShowInPaper={handleShowInPaper}
+                        filepath={currentPath}
+                    />
+                ) : (
+                    <div className="repo-tree__list">
+                        {getCurrentFiles().map((file, index) => (
+                            <div key={index} className="repo-tree__row">
+                                {file.mode === '040000'
+                                    ? <VscFolder className="repo-tree__icon repo-tree__icon--dir" />
+                                    : <VscFile className="repo-tree__icon repo-tree__icon--file" />
+                                }
+                                <button style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => onEntryClick(file.path as string, file.url as string, file.mode !== "040000")} className="repo-tree__link">{file.path.split('/').pop()}</button>
+                            </div>
+                        ))}
                     </div>
-                ))}
-            </div>}
+                )}
+            </div>
 
             {pendingCodeSelection && currentFileContent && (
                 <div

@@ -24,7 +24,7 @@ import { buildCodeInfoFromSnippets } from '../utils/codeInfoFromSnippets.ts';
 import { logStudyEvent, matchSourceFromHighlight } from '../utils/studyLog.ts';
 
 /** First N lines of a snippet shown in the tooltip preview, to keep it glanceable. */
-const TOOLTIP_PREVIEW_LINE_COUNT = 6;
+const TOOLTIP_PREVIEW_LINE_COUNT = 4;
 
 function previewExcerpt(content: string | undefined): string {
   if (!content) return '';
@@ -294,16 +294,7 @@ function PdfBoundingHitTarget({
           left: floating.x,
           top: floating.y,
           zIndex: 10000,
-          maxWidth: 520,
-          padding: '8px 10px',
-          fontSize: 12,
-          lineHeight: 1.35,
-          background: 'rgba(20, 20, 24, 0.95)',
-          color: '#f4f4f5',
-          borderRadius: 6,
-          boxShadow: '0 4px 24px rgba(0,0,0,0.35)',
           pointerEvents: 'auto',
-          whiteSpace: 'pre-wrap',
         }}
         onMouseEnter={() => {
           if (leaveTimer.current) clearTimeout(leaveTimer.current);
@@ -335,7 +326,7 @@ function PdfBoundingHitTarget({
         )}
         {box.code_snippets.length > 0 && (
         <div className="pdf-hit-tooltip__actions">
-          {box.code_snippets.length > 1 ? (
+          {box.code_snippets.length > 1 && (
             <button
               type="button"
               className="pdf-hit-tooltip__icon-btn"
@@ -346,8 +337,6 @@ function PdfBoundingHitTarget({
             >
               <SlArrowLeft />
             </button>
-          ) : (
-            <span className="pdf-hit-tooltip__icon-spacer" aria-hidden />
           )}
           <button
             type="button"
@@ -356,7 +345,7 @@ function PdfBoundingHitTarget({
           >
             View code
           </button>
-          {box.code_snippets.length > 1 ? (
+          {box.code_snippets.length > 1 && (
             <button
               type="button"
               className="pdf-hit-tooltip__icon-btn"
@@ -365,8 +354,6 @@ function PdfBoundingHitTarget({
             >
               <SlArrowRight />
             </button>
-          ) : (
-            <span className="pdf-hit-tooltip__icon-spacer" aria-hidden />
           )}
         </div>
         )}
@@ -530,16 +517,7 @@ function PdfUnderlineHitTarget({
           left: floating.x,
           top: floating.y,
           zIndex: 10000,
-          maxWidth: 520,
-          padding: '8px 10px',
-          fontSize: 12,
-          lineHeight: 1.35,
-          background: 'rgba(20, 20, 24, 0.95)',
-          color: '#f4f4f5',
-          borderRadius: 6,
-          boxShadow: '0 4px 24px rgba(0,0,0,0.35)',
           pointerEvents: 'auto',
-          whiteSpace: 'pre-wrap',
         }}
         onMouseEnter={() => {
           if (leaveTimer.current) clearTimeout(leaveTimer.current);
