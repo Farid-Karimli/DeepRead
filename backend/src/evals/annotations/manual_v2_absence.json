@@ -1,0 +1,269 @@
+{
+  "papers": [
+    {
+      "paper_id": "t2i_adapter_learning_adapters_to_dig_out_more_controllable_ability_for_text_to_image_diffusion_models",
+      "title": "T2I-Adapter: Learning Adapters to Dig out More Controllable Ability for Text-to-Image Diffusion Models",
+      "abstract": "The incredible generative ability of large-scale text-to-image (T2I) models has demonstrated strong power of learning complex structures and meaningful semantics. However, relying solely on text prompts cannot fully take advantage of the knowledge learned by the model, especially when flexible and accurate controlling (e.g., color and structure) is needed. In this paper, we aim to ``dig out\" the capabilities that T2I models have implicitly learned, and then explicitly use them to control the generation more granularly. Specifically, we propose to learn simple and lightweight T2I-Adapters to align internal knowledge in T2I models with external control signals, while freezing the original large T2I models. In this way, we can train various adapters according to different conditions, achieving rich control and editing effects in the color and structure of the generation results. Further, the proposed T2I-Adapters have attractive properties of practical value, such as composability and generalization ability. Extensive experiments demonstrate that our T2I-Adapter has promising generation quality and a wide range of applications.",
+      "repo_path": "https://github.com/TencentARC/T2I-Adapter",
+      "annotations": [
+        {
+          "annotation_id": "cb178e91",
+          "claim_text": "In our experiment, we also find that introducing time embedding into the adapter is helpful for enhancing the guidance ability. However, this design requires the adapter participating in each iteration, violating our motivation of simple and small. Therefore, we hope to rectify this weakness by suitable training strategies.",
+          "section_ref": "3.4 Model Optimization",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at HEAD c408b05 (2026-09-07): Adapter/models/adapters.py Adapter_XL.forward(self, x) takes only the condition map; no timestep/time-embedding input anywhere in the adapter, and models/unet.py only adds adapter features as residuals. Same at the SD-era commit 7056c7f (ldm/modules/encoders/adapter.py Adapter.forward(x)). Source: issue #142 (user-reported, unanswered by maintainers). Note the paper itself says this variant was tried and NOT adopted, so the correct reading is 'absent by design'; the cubic timestep schedule is the substitute the paper adopts.",
+          "created_at": "2026-09-07T13:15:34.214504"
+        },
+        {
+          "annotation_id": "b48851fa",
+          "claim_text": "To strengthen the training of adapter, non-uniform sampling is adopted to increase the probability of t falling in the early sampling stage. Here, we utilize the cubic function (i.e., $t=(1-(\\frac{t}{T})^{3})\\times T,\\ t\\in U(0,T)$) as the distribution of $t$.",
+          "section_ref": "3.4 Model Optimization",
+          "verdict": "implemented",
+          "locations": [
+            {
+              "filepath": "train_sketch.py",
+              "line_range": [
+                673,
+                676
+              ]
+            }
+          ],
+          "notes": "Issues #55 and #82 claim the cubic schedule is missing; that is wrong. At HEAD c408b05 it is inline in train_sketch.py:673-676 (timesteps = (1 - rand**3) * num_train_timesteps). At the SD-era commit 7056c7f (and the SD branch) it is LatentDiffusion.get_time_with_schedule in ldm/models/diffusion/ddpm.py:808-822 ('cubic' branch at 815-818), called from adapters/coadapters.py:115, adapters/t2i_adapters_for_canny.py:28 and adapters/t2i_adapters_for_style.py:44; the plain train_sketch/seg/depth scripts at that commit still draw t uniformly and the shipped coadapter config sets noise_schedule: linear, so it was implemented but not the default there. Supersedes the 'verified absent' note in analysis/absence_candidate_papers.md.",
+          "created_at": "2026-09-07T13:15:34.214516"
+        }
+      ]
+    },
+    {
+      "paper_id": "lico_explainable_models_with_language_image_consistency",
+      "title": "LICO: Explainable Models with Language-Image Consistency",
+      "abstract": "Interpreting the decisions of deep learning models has been actively studied since the explosion of deep neural networks. One of the most convincing interpretation approaches is salience-based visual interpretation, such as Grad-CAM, where the generation of attention maps depends merely on categorical labels. Although existing interpretation methods can provide explainable decision clues, they often yield partial correspondence between image and saliency maps due to the limited discriminative information from one-hot labels. This paper develops a Language-Image COnsistency model for explainable image classification, termed LICO, by correlating learnable linguistic prompts with corresponding visual features in a coarse-to-fine manner. Specifically, we first establish a coarse global manifold structure alignment by minimizing the distance between the distributions of image and language features. We then achieve fine-grained saliency maps by applying optimal transport (OT) theory to assign local feature maps with class-specific prompts. Extensive experimental results on eight benchmark datasets demonstrate that the proposed LICO achieves a significant improvement in generating more explainable attention maps in conjunction with existing interpretation methods such as Grad-CAM. Remarkably, LICO improves the classification performance of existing models without introducing any computational overhead during inference. Source code is made available at https://github.com/ymLeiFDU/LICO.",
+      "repo_path": "https://github.com/ymLeiFDU/LICO",
+      "annotations": [
+        {
+          "annotation_id": "28e9bccb",
+          "claim_text": "Specifically, for the ImageNet experiments, we utilize ResNet-50 as the image classifier [42]. In doing so, the convolutional layers preceding the final linear layer constitute the image encoder of LICO.",
+          "section_ref": "4.2 Implementation Details",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at HEAD 12fee2a (2026-09-07): main.py:20 imports models.resnet_Prompt.ResNet50_Prompt but the tree has no such module (models/ contains only clip/, modules/, text_encoder.py, wideresnet_prompt.py). The ResNet-50 / ImageNet path therefore has no implementation. Related missing imports in main.py: configs (l.14), utils.utils, utils.saver, utils.summaries (l.24-26); l.22 imports models.wideresnet_Prompt, a case mismatch with wideresnet_prompt.py. Source: issue #2 (user-reported, unanswered). Repo also carries an author rebuttal PDF to a reproducibility study (arXiv 2410.13989).",
+          "created_at": "2026-09-07T13:15:34.301255"
+        }
+      ]
+    },
+    {
+      "paper_id": "electra_pre_training_text_encoders_as_discriminators_rather_than_generators",
+      "title": "ELECTRA: Pre-training Text Encoders as Discriminators Rather Than Generators",
+      "abstract": "Masked language modeling (MLM) pre-training methods such as BERT corrupt the input by replacing some tokens with [MASK] and then train a model to reconstruct the original tokens. While they produce good results when transferred to downstream NLP tasks, they generally require large amounts of compute to be effective. As an alternative, we propose a more sample-efficient pre-training task called replaced token detection. Instead of masking the input, our approach corrupts it by replacing some tokens with plausible alternatives sampled from a small generator network. Then, instead of training a model that predicts the original identities of the corrupted tokens, we train a discriminative model that predicts whether each token in the corrupted input was replaced by a generator sample or not. Thorough experiments demonstrate this new pre-training task is more efficient than MLM because the task is defined over all input tokens rather than just the small subset that was masked out. As a result, the contextual representations learned by our approach substantially outperform the ones learned by BERT given the same model size, data, and compute. The gains are particularly strong for small models; for example, we train a model on one GPU for 4 days that outperforms GPT (trained using 30x more compute) on the GLUE natural language understanding benchmark. Our approach also works well at scale, where it performs comparably to RoBERTa and XLNet while using less than 1/4 of their compute and outperforms them when using the same amount of compute.",
+      "repo_path": "https://github.com/google-research/electra",
+      "annotations": [
+        {
+          "annotation_id": "b1724109",
+          "claim_text": "We also explored training the generator adversarially as in a GAN, using reinforcement learning to accommodate the discrete operations of sampling from the generator. See Appendix F for details.",
+          "section_ref": "3.2 Model Extensions",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at HEAD 8a46635 (2026-09-07): all 33 .py files grepped for reinforce/adversar/policy/reward with no hits; the generator is trained by maximum likelihood only (run_pretraining.py:96-108 combines gen_weight*MLM loss and disc_weight*disc loss; sampled tokens are wrapped in tf.stop_gradient at run_pretraining.py:226). Appendix F 'Adversarial Training' describes the REINFORCE variant in detail. Source: issue #117 (user-reported, no maintainer reply). Paper reports this variant as an ablation that underperformed MLE.",
+          "created_at": "2026-09-07T13:15:34.480688"
+        },
+        {
+          "annotation_id": "d50dc705",
+          "claim_text": "We experiment with instead using the following two-stage training procedure: 1. Train only the generator with $\\mathcal{L}_{\\text{MLM}}$ for $n$ steps. 2. Initialize the weights of the discriminator with the weights of the generator. Then train the discriminator with $\\mathcal{L}_{\\text{Disc}}$ for $n$ steps, keeping the generator’s weights frozen.",
+          "section_ref": "3.2 Model Extensions",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at HEAD 8a46635 (2026-09-07): no two-stage / generator-freeze / weight-copy path in run_pretraining.py or configure_pretraining.py; the only training mode is joint generator+discriminator (run_pretraining.py:96-108). Found during the same sweep as the adversarial-training check; not raised in any issue. Ablation described in Section 3.2 and Figure 3 (right).",
+          "created_at": "2026-09-07T13:15:34.480707"
+        }
+      ]
+    },
+    {
+      "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+      "title": "Taming Transformers for High-Resolution Image Synthesis",
+      "abstract": "Designed to learn long-range interactions on sequential data, transformers continue to show state-of-the-art results on a wide variety of tasks. In contrast to CNNs, they contain no inductive bias that prioritizes local interactions. This makes them expressive, but also computationally infeasible for long sequences, such as high-resolution images. We demonstrate how combining the effectiveness of the inductive bias of CNNs with the expressivity of transformers enables them to model and thereby synthesize high-resolution images. We show how to (i) use CNNs to learn a context-rich vocabulary of image constituents, and in turn (ii) utilize transformers to efficiently model their composition within high-resolution images. Our approach is readily applied to conditional synthesis tasks, where both non-spatial information, such as object classes, and spatial information, such as segmentations, can control the generated image. In particular, we present the first results on semantically-guided synthesis of megapixel images with transformers and obtain the state of the art among autoregressive models on class-conditional ImageNet. Code and pretrained models can be found at https://github.com/CompVis/taming-transformers .",
+      "repo_path": "https://github.com/CompVis/taming-transformers",
+      "annotations": [
+        {
+          "annotation_id": "ed8262a1",
+          "claim_text": "In this section we investigate how our approach quantitatively compares to existing models for generative image synthesis. In particular, we assess the performance of our model in terms of FID and compare to a variety of established models (GANs, VAEs, Flows, AR, Hybrid).",
+          "section_ref": "4.4 Benchmarking Image Synthesis Results",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at pinned 9d17ea6 and at HEAD 3ba01b2 (2026-09-07): none of the 31 .py files (nor scripts/) compute FID or load an Inception network; environment.yaml has no fidelity dependency. README states FIDs were computed with the external torch-fidelity package. Source: issue #98 (user-reported, unanswered). Weaker case: this is evaluation tooling, not a method component.",
+          "created_at": "2026-09-07T13:15:34.662234"
+        },
+        {
+          "annotation_id": "8a1aea79",
+          "claim_text": "More specifically, we replace the $L_2$ loss used in [72] for $\\mathcal{L}_{\\text{rec}}$ by a perceptual loss and introduce an adversarial training procedure with a patch-based discriminator $D$ [28] that aims to differentiate between real and reconstructed images.",
+          "section_ref": "3.1 Learning an Effective Codebook of Image Constituents for Use in Transformers (Learning a Perceptually Rich Codebook)",
+          "verdict": "implemented",
+          "locations": [
+            {
+              "filepath": "taming/modules/losses/vqperceptual.py",
+              "line_range": [
+                78,
+                87
+              ]
+            }
+          ],
+          "notes": "Present at pinned 9d17ea6 and HEAD 3ba01b2, with a difference from the text: rec_loss is an L1 pixel loss (torch.abs, l.78) PLUS perceptual_weight * LPIPS (l.80-81), not a perceptual loss replacing the pixel term. Source: issue #40 (user-reported, unanswered).",
+          "created_at": "2026-09-07T13:15:34.662255"
+        },
+        {
+          "annotation_id": "de44c413",
+          "claim_text": "where we compute the adaptive weight $\\lambda$ according to $\\lambda=\\frac{\\nabla_{G_{L}}[\\mathcal{L}_{\\text{rec}}]}{\\nabla_{G_{L}}[\\mathcal{L}_{\\text{GAN}}]+\\delta}$ (7) where $\\mathcal{L}_{\\text{rec}}$ is the perceptual reconstruction loss [81], $\\nabla_{G_{L}}[\\cdot]$ denotes the gradient of its input w.r.t. the last layer $L$ of the decoder, and $\\delta=10^{-6}$ is used for numerical stability.",
+          "section_ref": "3.1 Learning an Effective Codebook of Image Constituents for Use in Transformers (Learning a Perceptually Rich Codebook)",
+          "verdict": "implemented",
+          "locations": [
+            {
+              "filepath": "taming/modules/losses/vqperceptual.py",
+              "line_range": [
+                63,
+                74
+              ]
+            },
+            {
+              "filepath": "taming/modules/losses/vqperceptual.py",
+              "line_range": [
+                107,
+                107
+              ]
+            }
+          ],
+          "notes": "Present at pinned 9d17ea6 and HEAD 3ba01b2, with differences: (1) calculate_adaptive_weight uses the generator hinge term g_loss, not the full L_GAN, and delta is 1e-4 (l.71) rather than the paper's 1e-6; (2) lambda scales only the generator loss (l.107); the discriminator loss (l.130) is unscaled. Source: issue #73 (user-reported, unanswered). Issue #57 (maintainer-confirmed beta placement) is separate.",
+          "created_at": "2026-09-07T13:15:34.662271"
+        }
+      ]
+    },
+    {
+      "paper_id": "generative_causal_explanations_of_black_box_classifiers",
+      "title": "Generative causal explanations of black-box classifiers",
+      "abstract": "We develop a method for generating causal post-hoc explanations of black-box classifiers based on a learned low-dimensional representation of the data. The explanation is causal in the sense that changing learned latent factors produces a change in the classifier output statistics. To construct these explanations, we design a learning framework that leverages a generative model and information-theoretic measures of causal influence. Our objective function encourages both the generative model to faithfully represent the data distribution and the latent factors to have a large causal influence on the classifier output. Our method learns both global and local explanations, is compatible with any classifier that admits class probabilities and a gradient, and does not require labeled attributes or knowledge of causal structure. Using carefully controlled test cases, we provide intuition that illuminates the function of our objective. We then demonstrate the practical utility of our method on image recognition tasks.",
+      "repo_path": "https://github.com/siplab-gt/generative-causal-explanations",
+      "annotations": [
+        {
+          "annotation_id": "8a44a864",
+          "claim_text": "Algorithm 1 Principled procedure for selecting (K, L, λ). 1: Initialize K, L, λ = 0. Optimizing only D, increase L until objective plateaus. 2: repeat increment K and decrement L. Increase λ until D approaches value from Step 1. 3: until C reaches plateau. Use (K, L, λ) from immediately before plateau was reached.",
+          "section_ref": "3.4 Training procedure (Algorithm 1)",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at HEAD 2bfe97e (2026-09-07): GCE.py exposes train(X, K, L, ..., lam) with no selection loop (only the step loop at l.112); every experiment script hardcodes K, L, lam (make_fig3.py:24-29, make_fig5ab.py:22-27, make_fig14.py:23-28, make_fig18_fig19.py:28-33). No 'plateau'/selection logic anywhere. Source: ReScience C 7(2) #23 (Verhoeven et al., MLRC 2020), https://zenodo.org/records/4835600: 'Algorithm 1 in the original paper is not implemented in their repository.'",
+          "created_at": "2026-09-07T13:31:49.678767"
+        },
+        {
+          "annotation_id": "0aece0f6",
+          "claim_text": "To properly navigate this trade-off it is instructive to view (3) as a constrained problem [64] in which C is maximized subject to an upper bound on D. Algorithm 1 provides a principled method for parameter selection based on this idea.",
+          "section_ref": "3.4 Training procedure",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Same absence as the Algorithm 1 item (sentence-level claim pointing at the procedure). Verified at HEAD 2bfe97e; see notes on the Algorithm 1 annotation. Consider keeping only one of the two if duplicate coverage inflates the absence count.",
+          "created_at": "2026-09-07T13:31:49.678767"
+        }
+      ]
+    },
+    {
+      "paper_id": "exacerbating_algorithmic_bias_through_fairness_attacks",
+      "title": "Exacerbating Algorithmic Bias through Fairness Attacks",
+      "abstract": "Algorithmic fairness has attracted significant attention in recent years, with many quantitative measures suggested for characterizing the fairness of different machine learning algorithms. Despite this interest, the robustness of those fairness measures with respect to an intentional adversarial attack has not been properly addressed. Indeed, most adversarial machine learning has focused on the impact of malicious attacks on the accuracy of the system, without any regard to the system's fairness. We propose new types of data poisoning attacks where an adversary intentionally targets the fairness of a system. Specifically, we propose two families of attacks that target fairness measures. In the anchoring attack, we skew the decision boundary by placing poisoned points near specific target points to bias the outcome. In the influence attack on fairness, we aim to maximize the covariance between the sensitive attributes and the decision outcome and affect the fairness of the model. We conduct extensive experiments that indicate the effectiveness of our proposed attacks.",
+      "repo_path": "https://github.com/Ninarehm/attack",
+      "annotations": [
+        {
+          "annotation_id": "2f3df031",
+          "claim_text": "By combining the above constraint with the original classification loss and maximizing it, the attacker can harm both fairness and accuracy at the same time via a regularization term, λ, that controls the trade-off between these two terms.",
+          "section_ref": "Poisoning Attacks against Fairness: Influence Attack on Fairness",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at HEAD 0d5a6b8 (2026-09-07): the only 'lambda' in the 13 .py files is a commented-out Python lambda in influence/influence/smooth_hinge.py:44-45; run_gradient_em_attack.py exposes no trade-off argument (args: epsilon, step_size, percentile, em_iter, total_grad_iter, method, sensitive_*). Source: ReScience C 8(2) #22 (Lombardo et al., MLRC 2021), https://zenodo.org/records/6574669: 'The code does not provide an option to run baseline methods used in the paper, nor does it include the hyperparameter λ.' The baseline-methods half of that claim is ambiguous (repo is built on Koh & Liang's influence library and has --baseline flags) and is deliberately not annotated.",
+          "created_at": "2026-09-07T13:31:49.678767"
+        }
+      ]
+    },
+    {
+      "paper_id": "faircal_fairness_calibration_for_face_verification",
+      "title": "FairCal: Fairness Calibration for Face Verification",
+      "abstract": "Despite being widely used, face recognition models suffer from bias: the probability of a false positive (incorrect face match) strongly depends on sensitive attributes such as the ethnicity of the face. As a result, these models can disproportionately and negatively impact minority groups, particularly when used by law enforcement. The majority of bias reduction methods have several drawbacks: they use an end-to-end retraining approach, may not be feasible due to privacy issues, and often reduce accuracy. An alternative approach is post-processing methods that build fairer decision classifiers using the features of pre-trained models, thus avoiding the cost of retraining. However, they still have drawbacks: they reduce accuracy (AGENDA, PASS, FTC), or require retuning for different false positive rates (FSN). In this work, we introduce the Fairness Calibration (FairCal) method, a post-training approach that simultaneously: (i) increases model accuracy (improving the state-of-the-art), (ii) produces fairly-calibrated probabilities, (iii) significantly reduces the gap in the false positive rates, (iv) does not require knowledge of the sensitive attribute, and (v) does not require retraining, training an additional model, or retuning. We apply it to the task of Face Verification, and obtain state-of-the-art results with all the above advantages.",
+      "repo_path": "https://github.com/tiagosalvador/faircal",
+      "annotations": [
+        {
+          "annotation_id": "df0950bd",
+          "claim_text": "As is standard for face recognition models, we pre-processed the images by cropping them using a Multi-Task Convolution Neural Network (MTCNN) algorithm. If the algorithm failed to identify a face, the pair was removed from the analysis.",
+          "section_ref": "5 Experimental Details",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at HEAD ad91dcb (2026-09-07): no face detection or image code in the 8 .py files (no mtcnn/PIL/cv2/facenet_pytorch/insightface imports); approaches.py loads precomputed embeddings from data/rfw/*_embeddings.pickle and data/bfw/*_embeddings.pickle (l.232-356). Source: ReScience C MLRC 2022, https://zenodo.org/records/8173719: image preprocessing and embedding 'not included in this repository'.",
+          "created_at": "2026-09-07T13:31:49.678767"
+        },
+        {
+          "annotation_id": "6b27a17f",
+          "claim_text": "We used three distinct pretrained models: two Inception Resnet models obtained from Esler 2021 (MIT License), one trained on the VGGFace2 dataset and another on the CASIA-Webface dataset, and an ArcFace model obtained from Sharma 2021 (Apache 2.0 license) and trained on the refined version of MS-Celeb-1M.",
+          "section_ref": "5 Experimental Details",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at HEAD ad91dcb (2026-09-07): the model names appear only as string keys ('facenet', 'facenet-webface', 'arcface') selecting which precomputed embedding pickle to load; no embedding model is instantiated or run. Same source as the MTCNN item.",
+          "created_at": "2026-09-07T13:31:49.678767"
+        }
+      ]
+    },
+    {
+      "paper_id": "decaf_generating_fair_synthetic_data_using_causally_aware_generative_networks",
+      "title": "DECAF: Generating Fair Synthetic Data Using Causally-Aware Generative Networks",
+      "abstract": "Machine learning models have been criticized for reflecting unfair biases in the training data. Instead of solving for this by introducing fair learning algorithms directly, we focus on generating fair synthetic data, such that any downstream learner is fair. Generating fair synthetic data from unfair data—while remaining truthful to the underlying data-generating process (DGP)—is non-trivial. In this paper, we introduce DECAF: a GAN-based fair synthetic data generator for tabular data. With DECAF we embed the DGP explicitly as a structural causal model in the input layers of the generator, allowing each variable to be reconstructed conditioned on its causal parents.",
+      "repo_path": "https://github.com/vanderschaarlab/DECAF",
+      "annotations": [
+        {
+          "annotation_id": "a7f2da22",
+          "claim_text": "We use the Credit Approval dataset from [40], with graph G as discovered by the causal discovery algorithm FGES [41] using Tetrad [42]. We inject direct bias by decreasing the probability that a sample will have their credit approved based on the chosen A. The credit_approval for this population was synthetically denied (set to 0) with some bias probability β.",
+          "section_ref": "6.2 Debiasing Credit Approval (synthetic bias injection)",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at HEAD 3fbf353 (2026-09-07): no 'credit' anywhere in the 9 .py files; tests/run_example.py generates data from a hard-coded 10-node dag_seed via gen_data_nonlinear and removes one edge (bias_dict={6:[3]}); no bias-probability β, no label denial step, no FGES/Tetrad graph. tests/utils.py has only load_adult(). Source: ReScience C 8(2) #43 (Wang et al., MLRC 2021), https://zenodo.org/records/6574711: 'The original code does not generate the labels for the synthetic dataset.'",
+          "created_at": "2026-09-07T13:31:49.678767"
+        },
+        {
+          "annotation_id": "d78b19fd",
+          "claim_text": "We train an MLP using default scikit-learn hyperparameters on the generated dataset to use as our downstream classifier.",
+          "section_ref": "6 Experiments (downstream classifier)",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at HEAD 3fbf353 (2026-09-07): no sklearn import and no MLP in the repository; requirements.txt lists xgboost instead. Source: same ReScience report: 'The paper mentions an MLP from sklearn, but the example code uses an XGBClassifier.' Evaluation tooling rather than a method component (same category as the Taming FID item).",
+          "created_at": "2026-09-07T13:31:49.678767"
+        }
+      ]
+    },
+    {
+      "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+      "title": "DCdetector: Dual Attention Contrastive Representation Learning for Time Series Anomaly Detection",
+      "abstract": "Time series anomaly detection is critical for a wide range of applications. It aims to identify deviant samples from the normal sample distribution in time series. The most fundamental challenge for this task is to learn a representation map that enables effective discrimination of anomalies. Reconstruction-based methods still dominate, but the representation learning with anomalies might hurt the performance with its large abnormal loss. On the other hand, contrastive learning aims to find a representation that can clearly distinguish any instance from the others, which can bring a more natural and promising representation for time series anomaly detection. In this paper, we propose DCdetector, a multi-scale dual attention contrastive representation learning model. DCdetector utilizes a novel dual attention asymmetric design to create the permutated environment and pure contrastive loss to guide the learning process, thus learning a permutation invariant representation with superior discrimination abilities. Extensive experiments show that DCdetector achieves state-of-the-art results on multiple time series anomaly detection benchmark datasets.",
+      "repo_path": "https://github.com/DAMO-DI-ML/KDD2023-DCdetector",
+      "annotations": [
+        {
+          "annotation_id": "599aacb6",
+          "claim_text": "Finally, contact the multi-head and get the final patch-wise representation Attn_N, which is: Attn_N = Concat(Attn_N1, ⋯, Attn_Nh) W_N^O (3) where W_N^O ∈ R^{d_model × d_model} is a learnable parameter matrix.",
+          "section_ref": "3.2.1 Dual Attention (Eq. 3)",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at HEAD 9d107ca (2026-09-07): model/attn.py declares self.out_projection = nn.Linear(d_values*n_heads, d_model) at l.67 but it is the only reference in the repository; forward (l.70-100) returns series, prior straight from inner_attention. Heads are averaged, not concatenated and projected (solver.py:17 torch.mean over dim=1). Maintainer-confirmed in issue #10 ('go by the code … the paper does contain some statements that differ from the code'). Absence of the described operation; the surrounding attention is implemented.",
+          "created_at": "2026-09-07T13:31:49.678767"
+        },
+        {
+          "annotation_id": "aa8405d7",
+          "claim_text": "Finally, contact the multi-head and get the final in-patch representation Attn_P, which is: Attn_P = Concat(Attn_P1, ⋯, Attn_Ph) W_P^O (6) where W_P^O ∈ R^{d_model × d_model} is a learnable parameter matrix.",
+          "section_ref": "3.2.1 Dual Attention (Eq. 6)",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Same absence as the Eq. 3 item: no output projection is applied to the in-patch branch either (model/attn.py, HEAD 9d107ca). Consider keeping only one of the two Eq. 3 / Eq. 6 items.",
+          "created_at": "2026-09-07T13:31:49.678767"
+        },
+        {
+          "annotation_id": "4e71e8ab",
+          "claim_text": "We compare our model with the 26 baselines for comprehensive evaluations, including the reconstruction-based model: AutoEncoder, LSTM-VAE, OmniAnomaly, BeatGAN, InterFusion, Anomaly Transformer; the autoregression-based models: VAR, Autoregression, LSTM-RNN, LSTM, CL-MPPCA; the density-estimation models: LOF, MPPCACD, DAGMM; the clustering-based methods: Deep-SVDD, THOC, ITAD; the classic methods: OCSVM, OCSVM-based subsequence clustering (OCSVM*), IForest, IForest-based subsequence clustering (IForest*), Gradient boosting regression (GBRT); the change point detection and time series segmentation methods: BOCPD, U-Time, TS-CP2.",
+          "section_ref": "4 Experiments (Baselines)",
+          "verdict": "not_implemented",
+          "locations": [],
+          "notes": "Verified absent at HEAD 9d107ca (2026-09-07): the repository contains only the DCdetector model (model/, solver.py, main.py, metrics/); no baseline implementations. Maintainer-confirmed in issue #25 (no baseline code released). Evaluation tooling rather than a method component.",
+          "created_at": "2026-09-07T13:31:49.678767"
+        }
+      ]
+    }
+  ]
+}
