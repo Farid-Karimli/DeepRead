@@ -1,0 +1,1703 @@
+{
+  "summary": {
+    "total_annotations": 54,
+    "num_errored": 0,
+    "num_with_prediction": 48,
+    "num_filepath_correct": 32,
+    "filepath_accuracy": 0.5925925925925926,
+    "num_filepath_hit_at_5": 40,
+    "filepath_hit_at_5_rate": 0.7407407407407407,
+    "mean_iou_given_correct_filepath": 0.4352657092541961,
+    "num_annotations_with_iou": 32,
+    "mean_iou_matching_filepaths": 0.3356778954619511,
+    "num_annotations_with_matching_filepath_iou": 40,
+    "class_accuracy_given_applicable": 1.0,
+    "num_class_correct": 19,
+    "num_class_applicable": 19,
+    "method_accuracy_given_applicable": 0.7407407407407407,
+    "num_method_correct": 20,
+    "num_method_applicable": 27,
+    "mean_duration_seconds": 35.80293584796352,
+    "by_paper": {
+      "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning": {
+        "total_annotations": 12,
+        "filepath_accuracy": 0.8333333333333334,
+        "filepath_hit_at_5_rate": 0.9166666666666666,
+        "mean_iou_given_correct_filepath": 0.3066742614111035,
+        "mean_iou_matching_filepaths": 0.34921136811088965,
+        "num_annotations_with_matching_filepath_iou": 11,
+        "class_accuracy_given_applicable": 1.0,
+        "num_class_applicable": 8,
+        "method_accuracy_given_applicable": 0.625,
+        "num_method_applicable": 8
+      },
+      "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode": {
+        "total_annotations": 12,
+        "filepath_accuracy": 0.5,
+        "filepath_hit_at_5_rate": 0.6666666666666666,
+        "mean_iou_given_correct_filepath": 0.3739766081871345,
+        "mean_iou_matching_filepaths": 0.23110664919875443,
+        "num_annotations_with_matching_filepath_iou": 8,
+        "class_accuracy_given_applicable": null,
+        "num_class_applicable": 0,
+        "method_accuracy_given_applicable": 0.6666666666666666,
+        "num_method_applicable": 6
+      },
+      "lora_low_rank_adaptation_of_large_lan_guage_models": {
+        "total_annotations": 5,
+        "filepath_accuracy": 1.0,
+        "filepath_hit_at_5_rate": 1.0,
+        "mean_iou_given_correct_filepath": 0.6228571428571429,
+        "mean_iou_matching_filepaths": 0.4526190476190476,
+        "num_annotations_with_matching_filepath_iou": 5,
+        "class_accuracy_given_applicable": 1.0,
+        "num_class_applicable": 5,
+        "method_accuracy_given_applicable": 1.0,
+        "num_method_applicable": 5
+      },
+      "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos": {
+        "total_annotations": 12,
+        "filepath_accuracy": 0.4166666666666667,
+        "filepath_hit_at_5_rate": 0.5833333333333334,
+        "mean_iou_given_correct_filepath": 0.692056277056277,
+        "mean_iou_matching_filepaths": 0.45743351886209027,
+        "num_annotations_with_matching_filepath_iou": 7,
+        "class_accuracy_given_applicable": 1.0,
+        "num_class_applicable": 3,
+        "method_accuracy_given_applicable": 1.0,
+        "num_method_applicable": 3
+      },
+      "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning": {
+        "total_annotations": 13,
+        "filepath_accuracy": 0.46153846153846156,
+        "filepath_hit_at_5_rate": 0.6923076923076923,
+        "mean_iou_given_correct_filepath": 0.3405555555555555,
+        "mean_iou_matching_filepaths": 0.25242307839315065,
+        "num_annotations_with_matching_filepath_iou": 9,
+        "class_accuracy_given_applicable": 1.0,
+        "num_class_applicable": 3,
+        "method_accuracy_given_applicable": 0.6,
+        "num_method_applicable": 5
+      }
+    },
+    "run_stats": {
+      "mean_duration_seconds": 35.80293584796352,
+      "mean_num_tool_calls": 4.5,
+      "total_cost_usd": null,
+      "total_cost_usd_estimated": 10.634322799999998,
+      "total_cost_usd_combined": 10.634322799999998,
+      "num_records_with_real_cost": 0,
+      "num_records_with_estimated_cost": 54,
+      "mean_input_tokens": 32652.14814814815,
+      "mean_output_tokens": 1790.111111111111,
+      "num_records": 54
+    }
+  },
+  "annotations": [
+    {
+      "paper_id": "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning",
+      "annotation_id": "61fc660b",
+      "duration_seconds": 43.97429320801166,
+      "had_error": false,
+      "predicted_filepath": "src/trainers/curl.py",
+      "predicted_line_range": [
+        59,
+        77
+      ],
+      "ground_truth_filepaths": [
+        "src/trainers/curl.py"
+      ],
+      "num_predicted_snippets": 4,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.3684210526315789,
+      "matched_ground_truth_range": [
+        59,
+        65
+      ],
+      "mean_iou_matching_filepaths": 0.6286549707602339,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "CURLTrainer",
+      "predicted_method": "CURLTrainer.compute_loss",
+      "ground_truth_class": "CURLTrainer",
+      "ground_truth_method": "CURLTrainer.compute_loss"
+    },
+    {
+      "paper_id": "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning",
+      "annotation_id": "5d48d1f7",
+      "duration_seconds": 31.55528487500851,
+      "had_error": false,
+      "predicted_filepath": "src/models/heads/mae_head.py",
+      "predicted_line_range": [
+        108,
+        124
+      ],
+      "ground_truth_filepaths": [
+        "src/models/heads/mae_head.py",
+        "src/models/necks/mae_neck.py",
+        "src/trainers/mae.py"
+      ],
+      "num_predicted_snippets": 5,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.0,
+      "matched_ground_truth_range": [
+        52,
+        54
+      ],
+      "mean_iou_matching_filepaths": 0.18831168831168832,
+      "num_matching_filepath_snippets": 5,
+      "correct_class": true,
+      "correct_method": false,
+      "predicted_class": "MAEHead",
+      "predicted_method": "MAEHead.forward",
+      "ground_truth_class": "MAEHead",
+      "ground_truth_method": "MAEHead.__init__"
+    },
+    {
+      "paper_id": "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning",
+      "annotation_id": "89b38c78",
+      "duration_seconds": 40.5861135419982,
+      "had_error": false,
+      "predicted_filepath": "src/dataloaders/default.py",
+      "predicted_line_range": [
+        39,
+        46
+      ],
+      "ground_truth_filepaths": [
+        "src/trainers/atc.py"
+      ],
+      "num_predicted_snippets": 3,
+      "filepath_correct": false,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 2,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": 0.46153846153846156,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning",
+      "annotation_id": "efa2457a",
+      "duration_seconds": 46.340506916021695,
+      "had_error": false,
+      "predicted_filepath": "src/models/necks/siammae_neck.py",
+      "predicted_line_range": [
+        46,
+        67
+      ],
+      "ground_truth_filepaths": [
+        "src/models/necks/siammae_neck.py",
+        "src/trainers/siammae.py"
+      ],
+      "num_predicted_snippets": 5,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.0,
+      "matched_ground_truth_range": [
+        91,
+        100
+      ],
+      "mean_iou_matching_filepaths": 0.5666666666666668,
+      "num_matching_filepath_snippets": 3,
+      "correct_class": true,
+      "correct_method": false,
+      "predicted_class": "SiamMAENeck",
+      "predicted_method": "SiamMAENeck.mask_token",
+      "ground_truth_class": "SiamMAENeck",
+      "ground_truth_method": "SiamMAENeck.forward"
+    },
+    {
+      "paper_id": "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning",
+      "annotation_id": "0a45a8c4",
+      "duration_seconds": 34.767804457980674,
+      "had_error": false,
+      "predicted_filepath": "src/trainers/spr.py",
+      "predicted_line_range": [
+        74,
+        81
+      ],
+      "ground_truth_filepaths": [
+        "src/models/heads/spr_head.py",
+        "src/trainers/spr.py"
+      ],
+      "num_predicted_snippets": 5,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.8888888888888888,
+      "matched_ground_truth_range": [
+        74,
+        82
+      ],
+      "mean_iou_matching_filepaths": 0.35277777777777775,
+      "num_matching_filepath_snippets": 5,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "SPRTrainer",
+      "predicted_method": "SPRTrainer.compute_loss",
+      "ground_truth_class": "SPRTrainer",
+      "ground_truth_method": "SPRTrainer.compute_loss"
+    },
+    {
+      "paper_id": "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning",
+      "annotation_id": "5475f170",
+      "duration_seconds": 37.36775133301853,
+      "had_error": false,
+      "predicted_filepath": "src/trainers/idm.py",
+      "predicted_line_range": [
+        56,
+        69
+      ],
+      "ground_truth_filepaths": [
+        "src/trainers/idm.py"
+      ],
+      "num_predicted_snippets": 1,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.5,
+      "matched_ground_truth_range": [
+        56,
+        62
+      ],
+      "mean_iou_matching_filepaths": 0.5,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "IDMTrainer",
+      "predicted_method": "IDMTrainer.compute_loss",
+      "ground_truth_class": "IDMTrainer",
+      "ground_truth_method": "IDMTrainer.compute_loss"
+    },
+    {
+      "paper_id": "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning",
+      "annotation_id": "e7c20af5",
+      "duration_seconds": 35.97170241601998,
+      "had_error": false,
+      "predicted_filepath": "src/trainers/cql.py",
+      "predicted_line_range": [
+        101,
+        139
+      ],
+      "ground_truth_filepaths": [
+        "src/trainers/cql.py"
+      ],
+      "num_predicted_snippets": 1,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.3,
+      "matched_ground_truth_range": [
+        128,
+        140
+      ],
+      "mean_iou_matching_filepaths": 0.3,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "CQLTrainer",
+      "predicted_method": "CQLTrainer.compute_loss",
+      "ground_truth_class": "CQLTrainer",
+      "ground_truth_method": "CQLTrainer.compute_loss"
+    },
+    {
+      "paper_id": "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning",
+      "annotation_id": "d8974e2c",
+      "duration_seconds": 36.629411833011545,
+      "had_error": false,
+      "predicted_filepath": "src/models/necks/dt_neck.py",
+      "predicted_line_range": [
+        89,
+        107
+      ],
+      "ground_truth_filepaths": [
+        "src/models/necks/dt_neck.py",
+        "src/trainers/dt.py"
+      ],
+      "num_predicted_snippets": 4,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.5263157894736842,
+      "matched_ground_truth_range": [
+        93,
+        102
+      ],
+      "mean_iou_matching_filepaths": 0.256578947368421,
+      "num_matching_filepath_snippets": 4,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "DTNeck",
+      "predicted_method": "DTNeck.forward",
+      "ground_truth_class": "DTNeck",
+      "ground_truth_method": "DTNeck.forward"
+    },
+    {
+      "paper_id": "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning",
+      "annotation_id": "893e1818",
+      "duration_seconds": 41.75388795800973,
+      "had_error": false,
+      "predicted_filepath": "src/models/backbones/resnet.py",
+      "predicted_line_range": [
+        81,
+        135
+      ],
+      "ground_truth_filepaths": [
+        "src/models/backbones/resnet.py"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.05454545454545454,
+      "matched_ground_truth_range": [
+        81,
+        83
+      ],
+      "mean_iou_matching_filepaths": 0.44393939393939397,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": true,
+      "correct_method": "not_applicable",
+      "predicted_class": "ResNet",
+      "predicted_method": null,
+      "ground_truth_class": "ResNet",
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning",
+      "annotation_id": "ff93a88d",
+      "duration_seconds": 28.728952749981545,
+      "had_error": false,
+      "predicted_filepath": "src/common/dataset_utils.py",
+      "predicted_line_range": [
+        105,
+        124
+      ],
+      "ground_truth_filepaths": [
+        "src/common/dataset_utils.py",
+        "src/dataloaders/__init__.py"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.0,
+      "matched_ground_truth_range": [
+        134,
+        145
+      ],
+      "mean_iou_matching_filepaths": 0.0,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": "not_applicable",
+      "correct_method": false,
+      "predicted_class": null,
+      "predicted_method": "create_ataripb_dataset",
+      "ground_truth_class": null,
+      "ground_truth_method": "load_replay_dataset"
+    },
+    {
+      "paper_id": "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning",
+      "annotation_id": "d0cf1fff",
+      "duration_seconds": 57.47538941699895,
+      "had_error": false,
+      "predicted_filepath": "configs/dataloader/offline_bc.yaml",
+      "predicted_line_range": [
+        17,
+        19
+      ],
+      "ground_truth_filepaths": [
+        "run_offline_bc.py"
+      ],
+      "num_predicted_snippets": 3,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "investigating_pre_training_objectives_for_generalization_in_vision_based_reinforcement_learning",
+      "annotation_id": "c58f2e9b",
+      "duration_seconds": 62.2613557500008,
+      "had_error": false,
+      "predicted_filepath": "configs/online_rl.yaml",
+      "predicted_line_range": [
+        19,
+        25
+      ],
+      "ground_truth_filepaths": [
+        "configs/online_rl.yaml",
+        "run_online_rl.py",
+        "src/agents/rainbow.py"
+      ],
+      "num_predicted_snippets": 5,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.42857142857142855,
+      "matched_ground_truth_range": [
+        21,
+        23
+      ],
+      "mean_iou_matching_filepaths": 0.14285714285714285,
+      "num_matching_filepath_snippets": 3,
+      "correct_class": "not_applicable",
+      "correct_method": "not_applicable",
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode",
+      "annotation_id": "e057ec74",
+      "duration_seconds": 26.490566916996613,
+      "had_error": false,
+      "predicted_filepath": "get_activations/get_activations.py",
+      "predicted_line_range": [
+        55,
+        63
+      ],
+      "ground_truth_filepaths": [
+        "finetune_gpt.ipynb",
+        "utils.py"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": false,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 2,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": 0.0,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode",
+      "annotation_id": "069557e9",
+      "duration_seconds": 42.581812541990075,
+      "had_error": false,
+      "predicted_filepath": "utils.py",
+      "predicted_line_range": [
+        687,
+        701
+      ],
+      "ground_truth_filepaths": [
+        "utils.py"
+      ],
+      "num_predicted_snippets": 5,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.8333333333333334,
+      "matched_ground_truth_range": [
+        687,
+        704
+      ],
+      "mean_iou_matching_filepaths": 0.2777777777777778,
+      "num_matching_filepath_snippets": 3,
+      "correct_class": "not_applicable",
+      "correct_method": true,
+      "predicted_class": null,
+      "predicted_method": "train_probes",
+      "ground_truth_class": null,
+      "ground_truth_method": "train_probes"
+    },
+    {
+      "paper_id": "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode",
+      "annotation_id": "fee0c5e1",
+      "duration_seconds": 30.18991966600879,
+      "had_error": false,
+      "predicted_filepath": "utils.py",
+      "predicted_line_range": [
+        725,
+        740
+      ],
+      "ground_truth_filepaths": [
+        "utils.py",
+        "validation/validate_2fold.py"
+      ],
+      "num_predicted_snippets": 3,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.0,
+      "matched_ground_truth_range": [
+        707,
+        720
+      ],
+      "mean_iou_matching_filepaths": 0.25,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": "not_applicable",
+      "correct_method": false,
+      "predicted_class": null,
+      "predicted_method": "get_interventions_dict",
+      "ground_truth_class": null,
+      "ground_truth_method": "get_top_heads"
+    },
+    {
+      "paper_id": "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode",
+      "annotation_id": "557a6a4b",
+      "duration_seconds": 31.363193249999313,
+      "had_error": false,
+      "predicted_filepath": "utils.py",
+      "predicted_line_range": [
+        729,
+        740
+      ],
+      "ground_truth_filepaths": [
+        "utils.py",
+        "validation/validate_2fold.py"
+      ],
+      "num_predicted_snippets": 4,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.0,
+      "matched_ground_truth_range": [
+        772,
+        781
+      ],
+      "mean_iou_matching_filepaths": 0.26666666666666666,
+      "num_matching_filepath_snippets": 3,
+      "correct_class": "not_applicable",
+      "correct_method": false,
+      "predicted_class": null,
+      "predicted_method": "get_interventions_dict",
+      "ground_truth_class": null,
+      "ground_truth_method": "get_com_directions"
+    },
+    {
+      "paper_id": "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode",
+      "annotation_id": "00f83386",
+      "duration_seconds": 60.204616874980275,
+      "had_error": false,
+      "predicted_filepath": "legacy/llama_validate_2fold.py",
+      "predicted_line_range": [
+        156,
+        165
+      ],
+      "ground_truth_filepaths": [
+        "interveners.py",
+        "validation/validate_2fold.py"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode",
+      "annotation_id": "edb3e102",
+      "duration_seconds": 27.034264042013092,
+      "had_error": false,
+      "predicted_filepath": "validation/validate_2fold.py",
+      "predicted_line_range": [
+        60,
+        61
+      ],
+      "ground_truth_filepaths": [
+        "validation/validate_2fold.py"
+      ],
+      "num_predicted_snippets": 4,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.6666666666666666,
+      "matched_ground_truth_range": [
+        60,
+        62
+      ],
+      "mean_iou_matching_filepaths": 0.3333333333333333,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": "not_applicable",
+      "correct_method": true,
+      "predicted_class": null,
+      "predicted_method": "main",
+      "ground_truth_class": null,
+      "ground_truth_method": "main"
+    },
+    {
+      "paper_id": "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode",
+      "annotation_id": "6654d21e",
+      "duration_seconds": 34.134686167002656,
+      "had_error": false,
+      "predicted_filepath": "utils.py",
+      "predicted_line_range": [
+        692,
+        701
+      ],
+      "ground_truth_filepaths": [
+        "utils.py"
+      ],
+      "num_predicted_snippets": 3,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.2,
+      "matched_ground_truth_range": [
+        697,
+        698
+      ],
+      "mean_iou_matching_filepaths": 0.2,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": "not_applicable",
+      "correct_method": true,
+      "predicted_class": null,
+      "predicted_method": "train_probes",
+      "ground_truth_class": null,
+      "ground_truth_method": "train_probes"
+    },
+    {
+      "paper_id": "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode",
+      "annotation_id": "f96efd8d",
+      "duration_seconds": 29.599139917001594,
+      "had_error": false,
+      "predicted_filepath": "utils.py",
+      "predicted_line_range": [
+        624,
+        631
+      ],
+      "ground_truth_filepaths": [
+        "finetune_gpt.ipynb"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode",
+      "annotation_id": "21c33a81",
+      "duration_seconds": 31.32609820898506,
+      "had_error": false,
+      "predicted_filepath": "utils.py",
+      "predicted_line_range": [
+        489,
+        520
+      ],
+      "ground_truth_filepaths": [
+        "utils.py"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.543859649122807,
+      "matched_ground_truth_range": [
+        464,
+        519
+      ],
+      "mean_iou_matching_filepaths": 0.45614035087719296,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": "not_applicable",
+      "correct_method": true,
+      "predicted_class": null,
+      "predicted_method": "run_kl_wrt_orig",
+      "ground_truth_class": null,
+      "ground_truth_method": "run_kl_wrt_orig"
+    },
+    {
+      "paper_id": "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode",
+      "annotation_id": "83870c9c",
+      "duration_seconds": 22.954472499986878,
+      "had_error": false,
+      "predicted_filepath": null,
+      "predicted_line_range": null,
+      "ground_truth_filepaths": [],
+      "num_predicted_snippets": 0,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode",
+      "annotation_id": "dbdd52d9",
+      "duration_seconds": 34.68594475000282,
+      "had_error": false,
+      "predicted_filepath": "get_activations/get_activations.py",
+      "predicted_line_range": [
+        55,
+        63
+      ],
+      "ground_truth_filepaths": [
+        "utils.py"
+      ],
+      "num_predicted_snippets": 3,
+      "filepath_correct": false,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 3,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": 0.06493506493506493,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "inference_time_intervention_eliciting_truthful_answers_from_a_language_mode",
+      "annotation_id": "25766275",
+      "duration_seconds": 39.75072549999459,
+      "had_error": false,
+      "predicted_filepath": "utils.py",
+      "predicted_line_range": [
+        774,
+        779
+      ],
+      "ground_truth_filepaths": [],
+      "num_predicted_snippets": 4,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "lora_low_rank_adaptation_of_large_lan_guage_models",
+      "annotation_id": "0f43fdd3",
+      "duration_seconds": 26.65340416599065,
+      "had_error": false,
+      "predicted_filepath": "loralib/layers.py",
+      "predicted_line_range": [
+        109,
+        114
+      ],
+      "ground_truth_filepaths": [
+        "loralib/layers.py"
+      ],
+      "num_predicted_snippets": 3,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.7142857142857143,
+      "matched_ground_truth_range": [
+        110,
+        115
+      ],
+      "mean_iou_matching_filepaths": 0.2380952380952381,
+      "num_matching_filepath_snippets": 3,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "Linear",
+      "predicted_method": "Linear.__init__",
+      "ground_truth_class": "Linear",
+      "ground_truth_method": "Linear.__init__"
+    },
+    {
+      "paper_id": "lora_low_rank_adaptation_of_large_lan_guage_models",
+      "annotation_id": "8129b6c5",
+      "duration_seconds": 14.542561749985907,
+      "had_error": false,
+      "predicted_filepath": "loralib/layers.py",
+      "predicted_line_range": [
+        148,
+        150
+      ],
+      "ground_truth_filepaths": [
+        "loralib/layers.py"
+      ],
+      "num_predicted_snippets": 1,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.75,
+      "matched_ground_truth_range": [
+        147,
+        150
+      ],
+      "mean_iou_matching_filepaths": 0.75,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "Linear",
+      "predicted_method": "Linear.forward",
+      "ground_truth_class": "Linear",
+      "ground_truth_method": "Linear.forward"
+    },
+    {
+      "paper_id": "lora_low_rank_adaptation_of_large_lan_guage_models",
+      "annotation_id": "bf8fadd6",
+      "duration_seconds": 15.823958124994533,
+      "had_error": false,
+      "predicted_filepath": "loralib/layers.py",
+      "predicted_line_range": [
+        109,
+        112
+      ],
+      "ground_truth_filepaths": [
+        "loralib/layers.py"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.25,
+      "matched_ground_truth_range": [
+        112,
+        112
+      ],
+      "mean_iou_matching_filepaths": 0.125,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "Linear",
+      "predicted_method": "Linear.__init__",
+      "ground_truth_class": "Linear",
+      "ground_truth_method": "Linear.__init__"
+    },
+    {
+      "paper_id": "lora_low_rank_adaptation_of_large_lan_guage_models",
+      "annotation_id": "e27544c5",
+      "duration_seconds": 55.26959483299288,
+      "had_error": false,
+      "predicted_filepath": "loralib/layers.py",
+      "predicted_line_range": [
+        119,
+        125
+      ],
+      "ground_truth_filepaths": [
+        "loralib/layers.py"
+      ],
+      "num_predicted_snippets": 3,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.5,
+      "matched_ground_truth_range": [
+        122,
+        126
+      ],
+      "mean_iou_matching_filepaths": 0.25,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "Linear",
+      "predicted_method": "Linear.reset_parameters",
+      "ground_truth_class": "Linear",
+      "ground_truth_method": "Linear.reset_parameters"
+    },
+    {
+      "paper_id": "lora_low_rank_adaptation_of_large_lan_guage_models",
+      "annotation_id": "cc6b6e9d",
+      "duration_seconds": 44.256395874981536,
+      "had_error": false,
+      "predicted_filepath": "examples/NLG/src/model.py",
+      "predicted_line_range": [
+        94,
+        102
+      ],
+      "ground_truth_filepaths": [
+        "examples/NLG/src/model.py"
+      ],
+      "num_predicted_snippets": 3,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.9,
+      "matched_ground_truth_range": [
+        94,
+        103
+      ],
+      "mean_iou_matching_filepaths": 0.9,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "Attention",
+      "predicted_method": "Attention.__init__",
+      "ground_truth_class": "Attention",
+      "ground_truth_method": "Attention.__init__"
+    },
+    {
+      "paper_id": "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos",
+      "annotation_id": "ae92cf56",
+      "duration_seconds": 33.80133445901447,
+      "had_error": false,
+      "predicted_filepath": null,
+      "predicted_line_range": null,
+      "ground_truth_filepaths": [],
+      "num_predicted_snippets": 0,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos",
+      "annotation_id": "2fb213e9",
+      "duration_seconds": 13.270329834020231,
+      "had_error": false,
+      "predicted_filepath": "misengine/ego4d/create_splits.py",
+      "predicted_line_range": [
+        12,
+        19
+      ],
+      "ground_truth_filepaths": [
+        "misengine/ego4d/create_splits.py"
+      ],
+      "num_predicted_snippets": 1,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.5333333333333333,
+      "matched_ground_truth_range": [
+        6,
+        20
+      ],
+      "mean_iou_matching_filepaths": 0.5333333333333333,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": "not_applicable",
+      "correct_method": "not_applicable",
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos",
+      "annotation_id": "3560fbd7",
+      "duration_seconds": 37.7534539999906,
+      "had_error": false,
+      "predicted_filepath": "misformer/dataset/EK_dataloader.py",
+      "predicted_line_range": [
+        117,
+        128
+      ],
+      "ground_truth_filepaths": [
+        "misengine/ego4d/augment.py",
+        "misengine/epickitchens/augment.py",
+        "misengine/holoassist/augment.py"
+      ],
+      "num_predicted_snippets": 5,
+      "filepath_correct": false,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 2,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": 0.3892307692307692,
+      "num_matching_filepath_snippets": 4,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos",
+      "annotation_id": "27e49a9c",
+      "duration_seconds": 34.940852708008606,
+      "had_error": false,
+      "predicted_filepath": "misengine/epickitchens/augment.py",
+      "predicted_line_range": [
+        97,
+        106
+      ],
+      "ground_truth_filepaths": [
+        "misengine/ego4d/augment.py",
+        "misengine/epickitchens/augment.py",
+        "misengine/holoassist/augment.py"
+      ],
+      "num_predicted_snippets": 4,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.9090909090909091,
+      "matched_ground_truth_range": [
+        97,
+        107
+      ],
+      "mean_iou_matching_filepaths": 0.22727272727272727,
+      "num_matching_filepath_snippets": 4,
+      "correct_class": "not_applicable",
+      "correct_method": "not_applicable",
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos",
+      "annotation_id": "9b011fb5",
+      "duration_seconds": 32.99938804199337,
+      "had_error": false,
+      "predicted_filepath": "misengine/ego4d/augment.py",
+      "predicted_line_range": [
+        53,
+        79
+      ],
+      "ground_truth_filepaths": [
+        "misengine/ego4d/clips.py",
+        "misengine/epickitchens/augment.py",
+        "misengine/holoassist/df_fg.py"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": false,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 2,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": 0.0,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos",
+      "annotation_id": "532c1c8c",
+      "duration_seconds": 37.14850454198313,
+      "had_error": false,
+      "predicted_filepath": null,
+      "predicted_line_range": null,
+      "ground_truth_filepaths": [
+        "misformer/model/multimodal_transformer.py",
+        "misformer/training.py"
+      ],
+      "num_predicted_snippets": 0,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos",
+      "annotation_id": "5d93421d",
+      "duration_seconds": 18.955195499991532,
+      "had_error": false,
+      "predicted_filepath": null,
+      "predicted_line_range": null,
+      "ground_truth_filepaths": [],
+      "num_predicted_snippets": 0,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos",
+      "annotation_id": "172727b2",
+      "duration_seconds": 49.14518683301867,
+      "had_error": false,
+      "predicted_filepath": "misformer/model/multimodal_transformer.py",
+      "predicted_line_range": [
+        78,
+        100
+      ],
+      "ground_truth_filepaths": [
+        "misformer/model/multimodal_transformer.py"
+      ],
+      "num_predicted_snippets": 5,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.875,
+      "matched_ground_truth_range": [
+        80,
+        101
+      ],
+      "mean_iou_matching_filepaths": 0.875,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "MultiModal_Transformer",
+      "predicted_method": "MultiModal_Transformer.forward",
+      "ground_truth_class": "MultiModal_Transformer",
+      "ground_truth_method": "MultiModal_Transformer.forward"
+    },
+    {
+      "paper_id": "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos",
+      "annotation_id": "a7fffb93",
+      "duration_seconds": 45.322873750003055,
+      "had_error": false,
+      "predicted_filepath": "misformer/model/multimodal_transformer.py",
+      "predicted_line_range": [
+        117,
+        122
+      ],
+      "ground_truth_filepaths": [
+        "misformer/model/multimodal_transformer.py"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.8571428571428571,
+      "matched_ground_truth_range": [
+        117,
+        123
+      ],
+      "mean_iou_matching_filepaths": 0.6593406593406593,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "MultiModal_Transformer",
+      "predicted_method": "MultiModal_Transformer.forward",
+      "ground_truth_class": "MultiModal_Transformer",
+      "ground_truth_method": "MultiModal_Transformer.forward"
+    },
+    {
+      "paper_id": "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos",
+      "annotation_id": "45f894eb",
+      "duration_seconds": 21.957883041002788,
+      "had_error": false,
+      "predicted_filepath": "misformer/model/multimodal_transformer.py",
+      "predicted_line_range": [
+        122,
+        128
+      ],
+      "ground_truth_filepaths": [
+        "misformer/model/multimodal_transformer.py",
+        "misformer/training.py"
+      ],
+      "num_predicted_snippets": 3,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.2857142857142857,
+      "matched_ground_truth_range": [
+        124,
+        125
+      ],
+      "mean_iou_matching_filepaths": 0.5178571428571428,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "MultiModal_Transformer",
+      "predicted_method": "MultiModal_Transformer.forward",
+      "ground_truth_class": "MultiModal_Transformer",
+      "ground_truth_method": "MultiModal_Transformer.forward"
+    },
+    {
+      "paper_id": "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos",
+      "annotation_id": "5a190209",
+      "duration_seconds": 16.210063625010662,
+      "had_error": false,
+      "predicted_filepath": null,
+      "predicted_line_range": null,
+      "ground_truth_filepaths": [],
+      "num_predicted_snippets": 0,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "mistake_attribution_fine_grained_mistake_understanding_in_egocentric_videos",
+      "annotation_id": "b00b9283",
+      "duration_seconds": 21.778906916006235,
+      "had_error": false,
+      "predicted_filepath": null,
+      "predicted_line_range": null,
+      "ground_truth_filepaths": [],
+      "num_predicted_snippets": 0,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "b9e7a3c5",
+      "duration_seconds": 25.543944375007413,
+      "had_error": false,
+      "predicted_filepath": "app/vjepa/utils.py",
+      "predicted_line_range": [
+        162,
+        194
+      ],
+      "ground_truth_filepaths": [
+        "app/vjepa_2_1/train.py"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "a89ab20e",
+      "duration_seconds": 68.92538699999568,
+      "had_error": false,
+      "predicted_filepath": "app/vjepa/train.py",
+      "predicted_line_range": [
+        429,
+        456
+      ],
+      "ground_truth_filepaths": [
+        "app/vjepa_2_1/train.py"
+      ],
+      "num_predicted_snippets": 4,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "0a5d5b9a",
+      "duration_seconds": 35.06385604199022,
+      "had_error": false,
+      "predicted_filepath": "app/vjepa/utils.py",
+      "predicted_line_range": [
+        162,
+        194
+      ],
+      "ground_truth_filepaths": [
+        "app/vjepa_2_1/models/predictor.py",
+        "app/vjepa_2_1/models/vision_transformer.py",
+        "app/vjepa_2_1/utils.py"
+      ],
+      "num_predicted_snippets": 1,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "5a05ba6e",
+      "duration_seconds": 25.28348187499796,
+      "had_error": false,
+      "predicted_filepath": "configs/train/vitg16/pretrain-256px-16f.yaml",
+      "predicted_line_range": [
+        7,
+        16
+      ],
+      "ground_truth_filepaths": [
+        "configs/train_2_1/vitb16/pretrain-256px-16f.yaml",
+        "src/datasets/data_manager.py",
+        "src/datasets/video_dataset.py"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": false,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 2,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": 0.0,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "4bd04af7",
+      "duration_seconds": 15.217391375015723,
+      "had_error": false,
+      "predicted_filepath": "app/vjepa/train.py",
+      "predicted_line_range": [
+        298,
+        302
+      ],
+      "ground_truth_filepaths": [
+        "app/vjepa_2_1/train.py",
+        "configs/train_2_1/vitl16/pretrain-256px-16f.yaml"
+      ],
+      "num_predicted_snippets": 3,
+      "filepath_correct": false,
+      "filepath_hit_at_5": false,
+      "filepath_hit_rank": null,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": null,
+      "num_matching_filepath_snippets": 0,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "b34f227f",
+      "duration_seconds": 63.99718120900798,
+      "had_error": false,
+      "predicted_filepath": "app/vjepa_droid/droid.py",
+      "predicted_line_range": [
+        193,
+        199
+      ],
+      "ground_truth_filepaths": [
+        "app/vjepa_droid/droid.py"
+      ],
+      "num_predicted_snippets": 4,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.4666666666666667,
+      "matched_ground_truth_range": [
+        186,
+        200
+      ],
+      "mean_iou_matching_filepaths": 0.11666666666666667,
+      "num_matching_filepath_snippets": 4,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "DROIDVideoDataset",
+      "predicted_method": "DROIDVideoDataset.loadvideo_decord",
+      "ground_truth_class": "DROIDVideoDataset",
+      "ground_truth_method": "DROIDVideoDataset.loadvideo_decord"
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "2badd176",
+      "duration_seconds": 38.23382633400615,
+      "had_error": false,
+      "predicted_filepath": "configs/train/vitg16/droid-256px-8f.yaml",
+      "predicted_line_range": [
+        7,
+        18
+      ],
+      "ground_truth_filepaths": [
+        "app/vjepa_droid/droid.py",
+        "app/vjepa_droid/train.py"
+      ],
+      "num_predicted_snippets": 4,
+      "filepath_correct": false,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 2,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": 0.2982456140350877,
+      "num_matching_filepath_snippets": 3,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "47bd93c0",
+      "duration_seconds": 39.348236999998335,
+      "had_error": false,
+      "predicted_filepath": "app/vjepa_droid/droid.py",
+      "predicted_line_range": [
+        137,
+        147
+      ],
+      "ground_truth_filepaths": [
+        "app/vjepa_droid/droid.py"
+      ],
+      "num_predicted_snippets": 4,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.9166666666666666,
+      "matched_ground_truth_range": [
+        137,
+        148
+      ],
+      "mean_iou_matching_filepaths": 0.37222222222222223,
+      "num_matching_filepath_snippets": 3,
+      "correct_class": true,
+      "correct_method": true,
+      "predicted_class": "DROIDVideoDataset",
+      "predicted_method": "DROIDVideoDataset.poses_to_diffs",
+      "ground_truth_class": "DROIDVideoDataset",
+      "ground_truth_method": "DROIDVideoDataset.poses_to_diffs"
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "1e8633d1",
+      "duration_seconds": 58.15491379098967,
+      "had_error": false,
+      "predicted_filepath": "app/vjepa_droid/train.py",
+      "predicted_line_range": [
+        425,
+        427
+      ],
+      "ground_truth_filepaths": [
+        "src/models/ac_predictor.py"
+      ],
+      "num_predicted_snippets": 3,
+      "filepath_correct": false,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 2,
+      "best_iou": null,
+      "matched_ground_truth_range": null,
+      "mean_iou_matching_filepaths": 0.6274509803921569,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": null,
+      "correct_method": null,
+      "predicted_class": null,
+      "predicted_method": null,
+      "ground_truth_class": null,
+      "ground_truth_method": null
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "26f86805",
+      "duration_seconds": 22.543464167014463,
+      "had_error": false,
+      "predicted_filepath": "app/vjepa_droid/train.py",
+      "predicted_line_range": [
+        425,
+        449
+      ],
+      "ground_truth_filepaths": [
+        "app/vjepa_droid/train.py"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.36,
+      "matched_ground_truth_range": [
+        429,
+        437
+      ],
+      "mean_iou_matching_filepaths": 0.36,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": "not_applicable",
+      "correct_method": true,
+      "predicted_class": null,
+      "predicted_method": "forward_predictions",
+      "ground_truth_class": null,
+      "ground_truth_method": "forward_predictions"
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "1edf868b",
+      "duration_seconds": 44.80049770799815,
+      "had_error": false,
+      "predicted_filepath": "app/vjepa_droid/train.py",
+      "predicted_line_range": [
+        419,
+        427
+      ],
+      "ground_truth_filepaths": [
+        "app/vjepa_droid/train.py"
+      ],
+      "num_predicted_snippets": 5,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.3,
+      "matched_ground_truth_range": [
+        425,
+        428
+      ],
+      "mean_iou_matching_filepaths": 0.37222222222222223,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": "not_applicable",
+      "correct_method": false,
+      "predicted_class": null,
+      "predicted_method": "_step_predictor",
+      "ground_truth_class": null,
+      "ground_truth_method": "forward_predictions"
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "ddbc1e91",
+      "duration_seconds": 15.669757166004274,
+      "had_error": false,
+      "predicted_filepath": "app/vjepa_droid/train.py",
+      "predicted_line_range": [
+        425,
+        435
+      ],
+      "ground_truth_filepaths": [
+        "app/vjepa_droid/train.py"
+      ],
+      "num_predicted_snippets": 2,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.0,
+      "matched_ground_truth_range": [
+        447,
+        450
+      ],
+      "mean_iou_matching_filepaths": 0.125,
+      "num_matching_filepath_snippets": 2,
+      "correct_class": "not_applicable",
+      "correct_method": false,
+      "predicted_class": null,
+      "predicted_method": "forward_predictions",
+      "ground_truth_class": null,
+      "ground_truth_method": "train_step"
+    },
+    {
+      "paper_id": "v_jepa_2_self_supervised_video_models_enable_understanding_prediction_and_planning",
+      "annotation_id": "d8d0a317",
+      "duration_seconds": 53.01881495799171,
+      "had_error": false,
+      "predicted_filepath": "src/models/ac_predictor.py",
+      "predicted_line_range": [
+        77,
+        98
+      ],
+      "ground_truth_filepaths": [
+        "src/models/ac_predictor.py",
+        "src/models/utils/modules.py"
+      ],
+      "num_predicted_snippets": 4,
+      "filepath_correct": true,
+      "filepath_hit_at_5": true,
+      "filepath_hit_rank": 1,
+      "best_iou": 0.0,
+      "matched_ground_truth_range": [
+        17,
+        19
+      ],
+      "mean_iou_matching_filepaths": 0.0,
+      "num_matching_filepath_snippets": 1,
+      "correct_class": true,
+      "correct_method": "not_applicable",
+      "predicted_class": "VisionTransformerPredictorAC",
+      "predicted_method": "VisionTransformerPredictorAC.__init__",
+      "ground_truth_class": "VisionTransformerPredictorAC",
+      "ground_truth_method": null
+    }
+  ]
+}

@@ -1,0 +1,1093 @@
+[
+  {
+    "paper_id": "t2i_adapter_learning_adapters_to_dig_out_more_controllable_ability_for_text_to_image_diffusion_models",
+    "annotation_id": "cb178e91",
+    "claim_text": "In our experiment, we also find that introducing time embedding into the adapter is helpful for enhancing the guidance ability. However, this design requires the adapter participating in each iteration, violating our motivation of simple and small. Therefore, we hope to rectify this weakness by suitable training strategies.",
+    "section_ref": "3.4 Model Optimization",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The passage describes an experimental time-embedding enhancement to the adapter, but explicitly states that this design conflicts with the lightweight motivation and frames correcting the weakness as future work. The repository map contains the standard adapter model in Adapter/models/adapters.py, but provides no evidence of a time-conditioned adapter or a training strategy that removes its per-iteration requirement. A merely related adapter file is insufficient to claim this specific design is implemented.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 7.407,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 20,
+      "minimal_view_chars": 2266,
+      "minimal_view_est_tokens": 566,
+      "usage": {
+        "input_tokens": 341,
+        "output_tokens": 284,
+        "cache_read_input_tokens": 1697,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 6.738
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 7.407024291984271
+  },
+  {
+    "paper_id": "t2i_adapter_learning_adapters_to_dig_out_more_controllable_ability_for_text_to_image_diffusion_models",
+    "annotation_id": "b48851fa",
+    "claim_text": "To strengthen the training of adapter, non-uniform sampling is adopted to increase the probability of t falling in the early sampling stage. Here, we utilize the cubic function (i.e., $t=(1-(\\frac{t}{T})^{3})\\times T,\\ t\\in U(0,T)$) as the distribution of $t$.",
+    "section_ref": "3.4 Model Optimization",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "train_sketch.py",
+        "line_range": [
+          673,
+          676
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "Confirmed in train_sketch.py: the adapter training loop samples a uniform random value with `torch.rand`, transforms it using `(1 - timesteps**3) * noise_scheduler.config.num_train_timesteps`, converts it to integer timesteps, and uses those timesteps in the forward diffusion process. This directly implements the paper's cubic non-uniform timestep sampling. The repository map exposes the training script as module-level logic without a named anchor symbol.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "train_sketch.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "This adapter training script is the repository location where diffusion timesteps are sampled and the paper's non-uniform cubic timestep transformation is applied during optimization."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 12,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 34.473,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 20,
+      "minimal_view_chars": 2266,
+      "minimal_view_est_tokens": 566,
+      "usage": {
+        "input_tokens": 359,
+        "output_tokens": 308,
+        "cache_read_input_tokens": 1697,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 6.207,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 28.25,
+      "resolver_usage": {
+        "input_tokens": 21347,
+        "output_tokens": 1016,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 34.47299862498767
+  },
+  {
+    "paper_id": "lico_explainable_models_with_language_image_consistency",
+    "annotation_id": "28e9bccb",
+    "claim_text": "Specifically, for the ImageNet experiments, we utilize ResNet-50 as the image classifier [42]. In doing so, the convolutional layers preceding the final linear layer constitute the image encoder of LICO.",
+    "section_ref": "4.2 Implementation Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This is a concrete architecture choice that should map to model code: an ImageNet ResNet-50 classifier whose pre-classifier convolutional backbone serves as LICO's image encoder. The repository map only exposes CIFAR-10 training and a WideResNet prompt model; it contains no ResNet-50 implementation or ImageNet experiment code. The CLIP model files and text encoder are related components but do not establish the described ImageNet classifier/encoder configuration.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 12,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 4.486,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 13,
+      "minimal_view_chars": 1357,
+      "minimal_view_est_tokens": 339,
+      "usage": {
+        "input_tokens": 355,
+        "output_tokens": 188,
+        "cache_read_input_tokens": 1455,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 4.465,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 28.25,
+      "resolver_usage": {
+        "input_tokens": 21347,
+        "output_tokens": 1016,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 4.48569108301308
+  },
+  {
+    "paper_id": "electra_pre_training_text_encoders_as_discriminators_rather_than_generators",
+    "annotation_id": "b1724109",
+    "claim_text": "We also explored training the generator adversarially as in a GAN, using reinforcement learning to accommodate the discrete operations of sampling from the generator. See Appendix F for details.",
+    "section_ref": "3.2 Model Extensions",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The passage describes a concrete alternative training algorithm: adversarial generator optimization with reinforcement learning for discrete token sampling. The repository map shows standard ELECTRA pre-training configuration, data preparation, helper functions, model construction, and optimization, but no GAN, policy-gradient, reinforcement-learning, or adversarial-generator component. The ordinary generator/discriminator pre-training code is related but is not sufficient evidence of this experimental extension, so no genuine implementation can be localized from the map.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 12,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 10.587,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 33,
+      "minimal_view_chars": 4969,
+      "minimal_view_est_tokens": 1242,
+      "usage": {
+        "input_tokens": 396,
+        "output_tokens": 474,
+        "cache_read_input_tokens": 2318,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 10.566,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 28.25,
+      "resolver_usage": {
+        "input_tokens": 21347,
+        "output_tokens": 1016,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 10.587482625007397
+  },
+  {
+    "paper_id": "electra_pre_training_text_encoders_as_discriminators_rather_than_generators",
+    "annotation_id": "d50dc705",
+    "claim_text": "We experiment with instead using the following two-stage training procedure: 1. Train only the generator with $\\mathcal{L}_{\\text{MLM}}$ for $n$ steps. 2. Initialize the weights of the discriminator with the weights of the generator. Then train the discriminator with $\\mathcal{L}_{\\text{Disc}}$ for $n$ steps, keeping the generator\u2019s weights frozen.",
+    "section_ref": "3.2 Model Extensions",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This is a concrete training algorithm that would require orchestration for two distinct phases, generator-to-discriminator weight transfer, and freezing the generator during discriminator training. The map shows the general ELECTRA pre-training script and configuration, but no listed component or symbol implementing this staged procedure. A merely related pre-training entry point is insufficient evidence, so the experimental extension should be treated as absent from this repository map.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 12,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 9.399,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 33,
+      "minimal_view_chars": 4969,
+      "minimal_view_est_tokens": 1242,
+      "usage": {
+        "input_tokens": 447,
+        "output_tokens": 417,
+        "cache_read_input_tokens": 2318,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 9.378,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 28.25,
+      "resolver_usage": {
+        "input_tokens": 21347,
+        "output_tokens": 1016,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 9.398960458987858
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "ed8262a1",
+    "claim_text": "In this section we investigate how our approach quantitatively compares to existing models for generative image synthesis. In particular, we assess the performance of our model in terms of FID and compare to a variety of established models (GANs, VAEs, Flows, AR, Hybrid).",
+    "section_ref": "4.4 Benchmarking Image Synthesis Results",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This passage reports an experimental benchmarking objective and comparisons to prior model families; it does not describe a new method, architecture component, loss, or concrete FID computation to implement. The repository map also contains no dedicated FID/evaluation metric module, but the cited content itself is primarily a statement of reported quantitative analysis rather than an implementation specification.",
+      "verdict": "not_applicable",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 12,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 6.627,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 42,
+      "minimal_view_chars": 4570,
+      "minimal_view_est_tokens": 1142,
+      "usage": {
+        "input_tokens": 349,
+        "output_tokens": 229,
+        "cache_read_input_tokens": 2374,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 6.603,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 28.25,
+      "resolver_usage": {
+        "input_tokens": 21347,
+        "output_tokens": 1016,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 6.627525374991819
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "8a1aea79",
+    "claim_text": "More specifically, we replace the $L_2$ loss used in [72] for $\\mathcal{L}_{\\text{rec}}$ by a perceptual loss and introduce an adversarial training procedure with a patch-based discriminator $D$ [28] that aims to differentiate between real and reconstructed images.",
+    "section_ref": "3.1 Learning an Effective Codebook of Image Constituents for Use in Transformers (Learning a Perceptually Rich Codebook)",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          78,
+          87
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "The implementation is confirmed in the proposed modules. VQLPIPSWithDiscriminator combines LPIPS-based perceptual reconstruction loss with generator and discriminator objectives, including discriminator updates on real inputs and reconstructed images. NLayerDiscriminator implements the patch-output PatchGAN architecture, while LPIPS computes the learned VGG-feature perceptual distance. Since these source symbols have no indexed candidate blocks, -1 denotes each whole symbol.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "This loss module combines LPIPS-based perceptual reconstruction loss with the discriminator-based adversarial objective."
+        },
+        {
+          "filepath": "taming/modules/discriminator/model.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "This module implements the discriminator used by the adversarial reconstruction training procedure."
+        },
+        {
+          "filepath": "taming/modules/losses/lpips.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "This module implements the perceptual similarity loss used in place of a plain L2 reconstruction loss."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 25,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 48.057,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 42,
+      "minimal_view_chars": 4570,
+      "minimal_view_est_tokens": 1142,
+      "usage": {
+        "input_tokens": 371,
+        "output_tokens": 737,
+        "cache_read_input_tokens": 2374,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 12.699,
+      "resolver_tool_turns": 10,
+      "resolver_llm_duration_s": 35.337,
+      "resolver_usage": {
+        "input_tokens": 45681,
+        "output_tokens": 1940,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 48.057125874998746
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "de44c413",
+    "claim_text": "where we compute the adaptive weight $\\lambda$ according to $\\lambda=\\frac{\\nabla_{G_{L}}[\\mathcal{L}_{\\text{rec}}]}{\\nabla_{G_{L}}[\\mathcal{L}_{\\text{GAN}}]+\\delta}$ (7) where $\\mathcal{L}_{\\text{rec}}$ is the perceptual reconstruction loss [81], $\\nabla_{G_{L}}[\\cdot]$ denotes the gradient of its input w.r.t. the last layer $L$ of the decoder, and $\\delta=10^{-6}$ is used for numerical stability.",
+    "section_ref": "3.1 Learning an Effective Codebook of Image Constituents for Use in Transformers (Learning a Perceptually Rich Codebook)",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          63,
+          74
+        ]
+      },
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          107,
+          107
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "Confirmed in `VQLPIPSWithDiscriminator.calculate_adaptive_weight`: the code differentiates reconstruction (`nll_loss`) and GAN (`g_loss`) losses with respect to the decoder's supplied `last_layer`, then computes the ratio of gradient norms. `forward` uses this adaptive weight in the generator objective. The implementation uses `1e-4` for numerical stability rather than the paper's stated `1e-6`.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "Implements the combined perceptual reconstruction and adversarial loss, including the adaptive weighting based on gradients with respect to the decoder's last layer."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 12,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 44.284,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 42,
+      "minimal_view_chars": 4570,
+      "minimal_view_est_tokens": 1142,
+      "usage": {
+        "input_tokens": 437,
+        "output_tokens": 497,
+        "cache_read_input_tokens": 2374,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 12.248,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 32.014,
+      "resolver_usage": {
+        "input_tokens": 27114,
+        "output_tokens": 1348,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 44.2844708749908
+  },
+  {
+    "paper_id": "generative_causal_explanations_of_black_box_classifiers",
+    "annotation_id": "8a44a864",
+    "claim_text": "Algorithm 1 Principled procedure for selecting (K, L, \u03bb). 1: Initialize K, L, \u03bb = 0. Optimizing only D, increase L until objective plateaus. 2: repeat increment K and decrement L. Increase \u03bb until D approaches value from Step 1. 3: until C reaches plateau. Use (K, L, \u03bb) from immediately before plateau was reached.",
+    "section_ref": "3.4 Training procedure (Algorithm 1)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "Algorithm 1 describes an automated hyperparameter-selection loop over K, L, and \u03bb based on plateaus in objectives C and D. The repository map shows core training code in GCE.py and several experiment/figure scripts, but no tuner, selection routine, plateau-detection component, or named symbol corresponding to this procedure. The scripts may use fixed experiment parameters, while the core code likely trains for supplied values; neither establishes implementation of the iterative selection algorithm. Therefore the specific procedure is not evidenced in the repository map.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 12,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 9.652,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 27,
+      "minimal_view_chars": 2593,
+      "minimal_view_est_tokens": 648,
+      "usage": {
+        "input_tokens": 314,
+        "output_tokens": 407,
+        "cache_read_input_tokens": 1849,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 9.63,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 32.014,
+      "resolver_usage": {
+        "input_tokens": 27114,
+        "output_tokens": 1348,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 9.651782707980601
+  },
+  {
+    "paper_id": "generative_causal_explanations_of_black_box_classifiers",
+    "annotation_id": "0aece0f6",
+    "claim_text": "To properly navigate this trade-off it is instructive to view (3) as a constrained problem [64] in which C is maximized subject to an upper bound on D. Algorithm 1 provides a principled method for parameter selection based on this idea.",
+    "section_ref": "3.4 Training procedure",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "GCE.py implements only the scalarized objective: training receives a fixed user-supplied lambda and optimizes causalEffect + lambda*nll. It contains no distortion-bound check, adaptive lambda update, or automatic constrained parameter-selection procedure corresponding to Algorithm 1. Experiment scripts merely enumerate preset lambda values. Thus, the specific parameter-selection method described in the passage is not genuinely implemented.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "GCE.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "Core GCE training code combining causal-effect and distortion/loss computations, corresponding to Algorithm 1's constrained parameter-selection procedure."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 16,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 46.439,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 27,
+      "minimal_view_chars": 2593,
+      "minimal_view_est_tokens": 648,
+      "usage": {
+        "input_tokens": 278,
+        "output_tokens": 496,
+        "cache_read_input_tokens": 1849,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 11.79,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 34.629,
+      "resolver_usage": {
+        "input_tokens": 37704,
+        "output_tokens": 1251,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 46.4395140419947
+  },
+  {
+    "paper_id": "exacerbating_algorithmic_bias_through_fairness_attacks",
+    "annotation_id": "2f3df031",
+    "claim_text": "By combining the above constraint with the original classification loss and maximizing it, the attacker can harm both fairness and accuracy at the same time via a regularization term, \u03bb, that controls the trade-off between these two terms.",
+    "section_ref": "Poisoning Attacks against Fairness: Influence Attack on Fairness",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The code defines an influence-fairness objective that adds smooth-hinge classification loss to the absolute covariance between the sensitive attribute and model logits, but the terms have fixed unit weight. No configurable \u03bb or equivalent parameter controls the fairness\u2013accuracy trade-off. Thus, the specific \u03bb-controlled objective described in the paper is not genuinely implemented.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "Fairness_attack/iterative_attack.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "Implements the iterative optimization underlying the influence fairness attack, including the combined accuracy/fairness attack objective controlled by a trade-off regularization weight."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 33,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 73.967,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 13,
+      "minimal_view_chars": 1598,
+      "minimal_view_est_tokens": 399,
+      "usage": {
+        "input_tokens": 292,
+        "output_tokens": 1203,
+        "cache_read_input_tokens": 1483,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 23.391,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 50.551,
+      "resolver_usage": {
+        "input_tokens": 95837,
+        "output_tokens": 2196,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 73.96712295801262
+  },
+  {
+    "paper_id": "faircal_fairness_calibration_for_face_verification",
+    "annotation_id": "df0950bd",
+    "claim_text": "As is standard for face recognition models, we pre-processed the images by cropping them using a Multi-Task Convolution Neural Network (MTCNN) algorithm. If the algorithm failed to identify a face, the pair was removed from the analysis.",
+    "section_ref": "5 Experimental Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This is a concrete image-preprocessing and filtering procedure that should map to code. However, the repository map contains only calibration/fairness approaches, utilities, and an experiment script; it shows no MTCNN dependency, image-processing module, face detector, dataset loader, cropping routine, or failed-detection pair filtering implementation. Therefore the described preprocessing is not present in the mapped repository.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 33,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 4.507,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 8,
+      "minimal_view_chars": 1072,
+      "minimal_view_est_tokens": 268,
+      "usage": {
+        "input_tokens": 372,
+        "output_tokens": 166,
+        "cache_read_input_tokens": 1340,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 4.487,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 50.551,
+      "resolver_usage": {
+        "input_tokens": 95837,
+        "output_tokens": 2196,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 4.5070747080026194
+  },
+  {
+    "paper_id": "faircal_fairness_calibration_for_face_verification",
+    "annotation_id": "6b27a17f",
+    "claim_text": "We used three distinct pretrained models: two Inception Resnet models obtained from Esler 2021 (MIT License), one trained on the VGGFace2 dataset and another on the CASIA-Webface dataset, and an ArcFace model obtained from Sharma 2021 (Apache 2.0 license) and trained on the refined version of MS-Celeb-1M.",
+    "section_ref": "5 Experimental Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes the pretrained face-recognition architectures and training datasets used to generate features. A genuine implementation would require model-definition or model-loading code for Inception ResNet and ArcFace, but the repository map contains only calibration/approach modules, utilities, and an experiment script. No model symbols or dedicated face-recognition model files are present, so the externally obtained pretrained models are not implemented in this repository.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 33,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 3.99,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 8,
+      "minimal_view_chars": 1072,
+      "minimal_view_est_tokens": 268,
+      "usage": {
+        "input_tokens": 399,
+        "output_tokens": 173,
+        "cache_read_input_tokens": 1340,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 3.973,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 50.551,
+      "resolver_usage": {
+        "input_tokens": 95837,
+        "output_tokens": 2196,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 3.9900796659931075
+  },
+  {
+    "paper_id": "decaf_generating_fair_synthetic_data_using_causally_aware_generative_networks",
+    "annotation_id": "a7f2da22",
+    "claim_text": "We use the Credit Approval dataset from [40], with graph G as discovered by the causal discovery algorithm FGES [41] using Tetrad [42]. We inject direct bias by decreasing the probability that a sample will have their credit approved based on the chosen A. The credit_approval for this population was synthetically denied (set to 0) with some bias probability \u03b2.",
+    "section_ref": "6.2 Debiasing Credit Approval (synthetic bias injection)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes experiment-specific dataset preparation: loading the Credit Approval dataset, using an FGES/Tetrad-discovered causal graph, and synthetically denying approvals according to bias probability \u03b2. The repository map contains only the core DECAF model package and a generic dataset module; it shows no experiment script, Credit Approval preprocessing, FGES/Tetrad integration, or bias-injection computation. A related generic data file is insufficient to establish implementation of this specific procedure.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 33,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 5.041,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 9,
+      "minimal_view_chars": 656,
+      "minimal_view_est_tokens": 164,
+      "usage": {
+        "input_tokens": 276,
+        "output_tokens": 216,
+        "cache_read_input_tokens": 1261,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 5.027,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 50.551,
+      "resolver_usage": {
+        "input_tokens": 95837,
+        "output_tokens": 2196,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 5.041094457992585
+  },
+  {
+    "paper_id": "decaf_generating_fair_synthetic_data_using_causally_aware_generative_networks",
+    "annotation_id": "d78b19fd",
+    "claim_text": "We train an MLP using default scikit-learn hyperparameters on the generated dataset to use as our downstream classifier.",
+    "section_ref": "6 Experiments (downstream classifier)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This is a concrete experimental computation that should map to evaluation or training code for a downstream scikit-learn MLP classifier. The repository map contains only the DECAF model, dataset utilities, logging, and package metadata; no evaluation script or classifier-training symbol is listed, and no file imports scikit-learn. Therefore, the downstream MLP training described in the paper is not implemented in this repository map.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 33,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 4.359,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 9,
+      "minimal_view_chars": 656,
+      "minimal_view_est_tokens": 164,
+      "usage": {
+        "input_tokens": 217,
+        "output_tokens": 154,
+        "cache_read_input_tokens": 1261,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 4.34,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 50.551,
+      "resolver_usage": {
+        "input_tokens": 95837,
+        "output_tokens": 2196,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 4.3587603329797275
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "599aacb6",
+    "claim_text": "Finally, contact the multi-head and get the final patch-wise representation Attn_N, which is: Attn_N = Concat(Attn_N1, \u22ef, Attn_Nh) W_N^O (3) where W_N^O \u2208 R^{d_model \u00d7 d_model} is a learnable parameter matrix.",
+    "section_ref": "3.2.1 Dual Attention (Eq. 3)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The attention layer declares `self.out_projection = nn.Linear(d_values * n_heads, d_model)`, corresponding to the learnable output matrix, but never invokes it. Its `forward` method returns attention distributions without concatenating per-head representations or applying the output projection, and no other use of `out_projection` exists in the repository. Thus Equation (3) has no genuine implementation.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "model/attn.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "Dedicated attention implementation; it corresponds to combining multiple attention heads and applying the output projection matrix to produce the final patch-wise representation."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 15,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 34.289,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 32,
+      "minimal_view_chars": 3955,
+      "minimal_view_est_tokens": 988,
+      "usage": {
+        "input_tokens": 331,
+        "output_tokens": 269,
+        "cache_read_input_tokens": 2158,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 6.008,
+      "resolver_tool_turns": 9,
+      "resolver_llm_duration_s": 28.261,
+      "resolver_usage": {
+        "input_tokens": 29561,
+        "output_tokens": 1080,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 34.28983799999696
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "aa8405d7",
+    "claim_text": "Finally, contact the multi-head and get the final in-patch representation Attn_P, which is: Attn_P = Concat(Attn_P1, \u22ef, Attn_Ph) W_P^O (6) where W_P^O \u2208 R^{d_model \u00d7 d_model} is a learnable parameter matrix.",
+    "section_ref": "3.2.1 Dual Attention (Eq. 6)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "In `model/attn.py`, `AttentionLayer` declares `self.out_projection = nn.Linear(d_values * n_heads, d_model)`, corresponding nominally to the learnable output matrix. However, its `forward` method never concatenates the per-head in-patch representations or applies that projection. A repository-wide search found no other use of `out_projection`, so Equation (6)'s final multi-head concatenation and projection are not genuinely implemented.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "model/attn.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "Dedicated attention-model file corresponding to the multi-head concatenation and output projection used to produce the final in-patch representation Attn_P."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 15,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 34.878,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 32,
+      "minimal_view_chars": 3955,
+      "minimal_view_est_tokens": 988,
+      "usage": {
+        "input_tokens": 331,
+        "output_tokens": 337,
+        "cache_read_input_tokens": 2158,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 7.708,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 27.15,
+      "resolver_usage": {
+        "input_tokens": 24514,
+        "output_tokens": 1050,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 34.878166583017446
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "4e71e8ab",
+    "claim_text": "We compare our model with the 26 baselines for comprehensive evaluations, including the reconstruction-based model: AutoEncoder, LSTM-VAE, OmniAnomaly, BeatGAN, InterFusion, Anomaly Transformer; the autoregression-based models: VAR, Autoregression, LSTM-RNN, LSTM, CL-MPPCA; the density-estimation models: LOF, MPPCACD, DAGMM; the clustering-based methods: Deep-SVDD, THOC, ITAD; the classic methods: OCSVM, OCSVM-based subsequence clustering (OCSVM*), IForest, IForest-based subsequence clustering (IForest*), Gradient boosting regression (GBRT); the change point detection and time series segmentation methods: BOCPD, U-Time, TS-CP2.",
+    "section_ref": "4 Experiments (Baselines)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This experimental-baselines passage would normally correspond to baseline model implementations or scripts that run them. The repository map contains only the DCdetector model, its training/data pipeline, and evaluation metrics; it contains no files or symbols implementing or invoking the listed 26 baselines such as AutoEncoder, OmniAnomaly, VAR, LOF, DAGMM, Deep-SVDD, OCSVM, IForest, BOCPD, U-Time, or TS-CP2. The metrics modules evaluate outputs but do not implement these comparison methods.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 15,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 6.069,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-sol",
+      "repo_map_files": 32,
+      "minimal_view_chars": 3955,
+      "minimal_view_est_tokens": 988,
+      "usage": {
+        "input_tokens": 420,
+        "output_tokens": 224,
+        "cache_read_input_tokens": 2158,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 6.05,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 27.15,
+      "resolver_usage": {
+        "input_tokens": 24514,
+        "output_tokens": 1050,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 6.069752125011291
+  }
+]

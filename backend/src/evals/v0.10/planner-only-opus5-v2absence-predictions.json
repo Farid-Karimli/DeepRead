@@ -1,0 +1,1177 @@
+[
+  {
+    "paper_id": "t2i_adapter_learning_adapters_to_dig_out_more_controllable_ability_for_text_to_image_diffusion_models",
+    "annotation_id": "cb178e91",
+    "claim_text": "In our experiment, we also find that introducing time embedding into the adapter is helpful for enhancing the guidance ability. However, this design requires the adapter participating in each iteration, violating our motivation of simple and small. Therefore, we hope to rectify this weakness by suitable training strategies.",
+    "section_ref": "3.4 Model Optimization",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The passage is from Section 3.4 (Model Optimization) and states an empirical finding (time embedding helps the adapter but breaks the 'simple and small' design) that motivates their training strategy (non-uniform / cubic time step sampling during training). The only concrete code such a training strategy could live in is the training script; the adapter model file (Adapter/models/adapters.py) deliberately contains no time embedding, matching the paper's stated decision, so it is not the anchor for this content. train_sketch.py is the repository's sole trainer/script (750 lines, no listed class/function symbols, so the timestep-sampling work happens at module level in the training loop).",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "#!/usr/bin/env python\n# coding=utf-8\n# Copyright 2023 The HuggingFace Inc. team. All rights reserved.\n#\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n#\n#     http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the specific language governing permissions and\n\nimport argparse\nimport functools\nimport gc\nimport logging\nimport math\nimport os\nimport random\nimport shutil\nfrom pathlib import Path\n\nimport accelerate\nimport numpy as np\nimport torch\nimport torch.nn.functional as F\nimport torch.utils.checkpoint\nimport transformers\nfrom accelerate import Accelerator\nfrom accelerate.logging import get_logger\nfrom accelerate.utils import ProjectConfiguration, set_seed\nfrom datasets import load_dataset\nfrom huggingface_hub import create_repo, upload_folder\nfrom packaging import version\nfrom PIL import Image\nfrom torchvision import transforms\nfrom tqdm.auto import tqdm\nfrom transformers import AutoTokenizer, PretrainedConfig\n\nimport diffusers\nfrom diffusers import (\n    AutoencoderKL,\n    DDPMScheduler,\n    UNet2DConditionModel,\n    UniPCMultistepScheduler,\n)\nfrom diffusers.optimization import get_scheduler\nfrom diffusers.utils import check_min_version, is_wandb_available\nfrom diffusers.utils.import_utils import is_xformers_available\n\nfrom configs.utils import instantiate_from_config\nfrom omegaconf import OmegaConf\nfrom Adapter.extra_condition.model_edge import pidinet\nfrom models.unet import UNet\nfrom basicsr.utils import tensor2img\nimport cv2\nfrom huggingface_hub import hf_hub_url\nimport subprocess\nimport shlex\n\nurls = {\n    'TencentARC/T2I-Adapter':[\n        'third-party-models/body_pose_model.pth', 'third-party-models/table5_pidinet.pth'\n    ]\n}\n\nif os.path.exists('checkpoints') == False:\n    os.mkdir('checkpoints')\nfor repo in urls:\n    files = urls[repo]\n    for file in files:\n        url = hf_hub_url(repo, file)\n        name_ckp = url.split('/')[-1]\n        save_path = os.path.join('checkpoints',name_ckp)\n        if os.path.exists(save_path) == False:\n            subprocess.run(shlex.split(f'wget {url} -O {save_path}'))\n\n\nif is_wandb_available():\n    import wandb\n\n# Will error if the minimal version of diffusers is not installed. Remove at your own risks.\n# check_min_version(\"0.20.0.dev0\")\n\nlogger = get_logger(__name__)\n\ndef import_model_class_from_model_name_or_path(\n    pretrained_model_name_or_path: str, revision: str, subfolder: str = \"text_encoder\"\n):\n    text_encoder_config = PretrainedConfig.from_pretrained(\n        pretrained_model_name_or_path, subfolder=subfolder, revision=revision\n    )\n    model_class = text_encoder_config.architectures[0]\n\n    if model_class == \"CLIPTextModel\":\n        from transformers import CLIPTextModel\n\n        return CLIPTextModel\n    elif model_class == \"CLIPTextModelWithProjection\":\n        from transformers import CLIPTextModelWithProjection\n\n        return CLIPTextModelWithProjection\n    else:\n        raise ValueError(f\"{model_class} is not supported.\")\n\n\ndef parse_args(input_args=None):\n    parser = argparse.ArgumentParser(description=\"Simple example of a T2I-Adapter training script.\")\n    parser.add_argument(\n        \"--pretrained_model_name_or_path\",\n        type=str,\n        default=None,\n        required=True,\n        help=\"Path to pretrained model or model identifier from huggingface.co/models.\",\n    )\n    parser.add_argument(\n        \"--pretrained_vae_model_name_or_path\",\n        type=str,\n        default=None,\n        help=\"Path to an improved VAE to stabilize training. For more details check out: https://github.com/huggingface/diffusers/pull/4038.\",\n    )\n    parser.add_argument(\n        \"--revision\",\n        type=str,\n        default=None,\n        required=False,\n        help=(\n            \"Revision of pretrained model identifier from huggingface.co/models. Trainable model components should be\"\n            \" float32 precision.\"\n        ),\n    )\n    parser.add_argument(\n        \"--tokenizer_name\",\n        type=str,\n        default=None,\n        help=\"Pretrained tokenizer name or path if not the same as model_name\",\n    )\n    parser.add_argument(\n        \"--output_dir\",\n        type=str,\n        default=\"experiments/adapter_xl_sketch\",\n        help=\"The output directory where the model predictions and checkpoints will be written.\",\n    )\n    parser.add_argument(\"--seed\", type=int, default=None, help=\"A seed for reproducible training.\")\n    parser.add_argument(\n        \"--resolution\",\n        type=int,\n        default=1024,\n        help=(\n            \"The resolution for input images, all the images in the train/validation dataset will be resized to this\"\n            \" resolution\"\n        ),\n    )\n    parser.add_argument(\n        \"--crops_coords_top_left_h\",\n        type=int,\n        default=0,\n        help=(\"Coordinate for (the height) to be included in the crop coordinate embeddings needed by SDXL UNet.\"),\n    )\n    parser.add_argument(\n        \"--crops_coords_top_left_w\",\n        type=int,\n        default=0,\n        help=(\"Coordinate for (the height) to be included in the crop coordinate embeddings needed by SDXL UNet.\"),\n    )\n    parser.add_argument(\n        \"--train_batch_size\", type=int, default=4, help=\"Batch size (per device) for the training dataloader.\"\n    )\n    parser.add_argument(\"--num_train_epochs\", type=int, default=1)\n    parser.add_argument(\n        \"--max_train_steps\",\n        type=int,\n        default=None,\n        help=\"Total number of training steps to perform.  If provided, overrides num_train_epochs.\",\n    )\n    parser.add_argument(\n        \"--checkpointing_steps\",\n        type=int,\n        default=1000,\n        help=(\n            \"Save a checkpoint of the training state every X updates. Checkpoints can be used for resuming training via `--resume_from_checkpoint`. \"\n            \"In the case that the checkpoint is better than the final trained model, the checkpoint can also be used for inference.\"\n            \"Using a checkpoint for inference requires separate loading of the original pipeline and the individual checkpointed model components.\"\n            \"See https://huggingface.co/docs/diffusers/main/en/training/dreambooth#performing-inference-using-a-saved-checkpoint for step by step\"\n            \"instructions.\"\n        ),\n    )\n    parser.add_argument(\n        \"--gradient_accumulation_steps\",\n        type=int,\n        default=1,\n        help=\"Number of updates steps to accumulate before performing a backward/update pass.\",\n    )\n    parser.add_argument(\n        \"--gradient_checkpointing\",\n        action=\"store_true\",\n        help=\"Whether or not to use gradient checkpointing to save memory at the expense of slower backward pass.\",\n# ... 550 more lines",
+          "filepath": "train_sketch.py",
+          "start_line": 1,
+          "end_line": 750
+        }
+      ],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "train_sketch.py",
+          "anchor_symbol": "",
+          "confidence": "low",
+          "reason": "Sole training script; the timestep-sampling training strategy used to compensate for omitting time embedding from the adapter would be performed here in the module-level training loop."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 15.574,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 20,
+      "minimal_view_chars": 2266,
+      "minimal_view_est_tokens": 566,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 989,
+        "cache_creation_input_tokens": 3377,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 15.562,
+      "planner_resolve_duration_s": 0.0,
+      "num_snippets": 1,
+      "num_planner_candidates": 1,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 15.57461145799607
+  },
+  {
+    "paper_id": "t2i_adapter_learning_adapters_to_dig_out_more_controllable_ability_for_text_to_image_diffusion_models",
+    "annotation_id": "b48851fa",
+    "claim_text": "To strengthen the training of adapter, non-uniform sampling is adopted to increase the probability of t falling in the early sampling stage. Here, we utilize the cubic function (i.e., $t=(1-(\\frac{t}{T})^{3})\\times T,\\ t\\in U(0,T)$) as the distribution of $t$.",
+    "section_ref": "3.4 Model Optimization",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "train_sketch.py",
+        "line_range": [
+          673,
+          676
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "The content describes a concrete training-time computation: non-uniform (cubic) sampling of the diffusion timestep t during adapter training. This belongs in the training script. The only training file in the map is ./train_sketch.py (script role, 750L), which is a diffusers-style training loop where the timestep sampling occurs (typically `timesteps = (1 - u**3) * num_train_timesteps`). The map lists no class or function symbols for that file, so the anchor is left empty per the anchor rules. Adapter/Sampling.py is inference-time DDIM/PLMS sampling, not training timestep distribution, and the model files (adapters.py, unet.py) only define architecture, so they were rejected.",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "#!/usr/bin/env python\n# coding=utf-8\n# Copyright 2023 The HuggingFace Inc. team. All rights reserved.\n#\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n#\n#     http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the specific language governing permissions and\n\nimport argparse\nimport functools\nimport gc\nimport logging\nimport math\nimport os\nimport random\nimport shutil\nfrom pathlib import Path\n\nimport accelerate\nimport numpy as np\nimport torch\nimport torch.nn.functional as F\nimport torch.utils.checkpoint\nimport transformers\nfrom accelerate import Accelerator\nfrom accelerate.logging import get_logger\nfrom accelerate.utils import ProjectConfiguration, set_seed\nfrom datasets import load_dataset\nfrom huggingface_hub import create_repo, upload_folder\nfrom packaging import version\nfrom PIL import Image\nfrom torchvision import transforms\nfrom tqdm.auto import tqdm\nfrom transformers import AutoTokenizer, PretrainedConfig\n\nimport diffusers\nfrom diffusers import (\n    AutoencoderKL,\n    DDPMScheduler,\n    UNet2DConditionModel,\n    UniPCMultistepScheduler,\n)\nfrom diffusers.optimization import get_scheduler\nfrom diffusers.utils import check_min_version, is_wandb_available\nfrom diffusers.utils.import_utils import is_xformers_available\n\nfrom configs.utils import instantiate_from_config\nfrom omegaconf import OmegaConf\nfrom Adapter.extra_condition.model_edge import pidinet\nfrom models.unet import UNet\nfrom basicsr.utils import tensor2img\nimport cv2\nfrom huggingface_hub import hf_hub_url\nimport subprocess\nimport shlex\n\nurls = {\n    'TencentARC/T2I-Adapter':[\n        'third-party-models/body_pose_model.pth', 'third-party-models/table5_pidinet.pth'\n    ]\n}\n\nif os.path.exists('checkpoints') == False:\n    os.mkdir('checkpoints')\nfor repo in urls:\n    files = urls[repo]\n    for file in files:\n        url = hf_hub_url(repo, file)\n        name_ckp = url.split('/')[-1]\n        save_path = os.path.join('checkpoints',name_ckp)\n        if os.path.exists(save_path) == False:\n            subprocess.run(shlex.split(f'wget {url} -O {save_path}'))\n\n\nif is_wandb_available():\n    import wandb\n\n# Will error if the minimal version of diffusers is not installed. Remove at your own risks.\n# check_min_version(\"0.20.0.dev0\")\n\nlogger = get_logger(__name__)\n\ndef import_model_class_from_model_name_or_path(\n    pretrained_model_name_or_path: str, revision: str, subfolder: str = \"text_encoder\"\n):\n    text_encoder_config = PretrainedConfig.from_pretrained(\n        pretrained_model_name_or_path, subfolder=subfolder, revision=revision\n    )\n    model_class = text_encoder_config.architectures[0]\n\n    if model_class == \"CLIPTextModel\":\n        from transformers import CLIPTextModel\n\n        return CLIPTextModel\n    elif model_class == \"CLIPTextModelWithProjection\":\n        from transformers import CLIPTextModelWithProjection\n\n        return CLIPTextModelWithProjection\n    else:\n        raise ValueError(f\"{model_class} is not supported.\")\n\n\ndef parse_args(input_args=None):\n    parser = argparse.ArgumentParser(description=\"Simple example of a T2I-Adapter training script.\")\n    parser.add_argument(\n        \"--pretrained_model_name_or_path\",\n        type=str,\n        default=None,\n        required=True,\n        help=\"Path to pretrained model or model identifier from huggingface.co/models.\",\n    )\n    parser.add_argument(\n        \"--pretrained_vae_model_name_or_path\",\n        type=str,\n        default=None,\n        help=\"Path to an improved VAE to stabilize training. For more details check out: https://github.com/huggingface/diffusers/pull/4038.\",\n    )\n    parser.add_argument(\n        \"--revision\",\n        type=str,\n        default=None,\n        required=False,\n        help=(\n            \"Revision of pretrained model identifier from huggingface.co/models. Trainable model components should be\"\n            \" float32 precision.\"\n        ),\n    )\n    parser.add_argument(\n        \"--tokenizer_name\",\n        type=str,\n        default=None,\n        help=\"Pretrained tokenizer name or path if not the same as model_name\",\n    )\n    parser.add_argument(\n        \"--output_dir\",\n        type=str,\n        default=\"experiments/adapter_xl_sketch\",\n        help=\"The output directory where the model predictions and checkpoints will be written.\",\n    )\n    parser.add_argument(\"--seed\", type=int, default=None, help=\"A seed for reproducible training.\")\n    parser.add_argument(\n        \"--resolution\",\n        type=int,\n        default=1024,\n        help=(\n            \"The resolution for input images, all the images in the train/validation dataset will be resized to this\"\n            \" resolution\"\n        ),\n    )\n    parser.add_argument(\n        \"--crops_coords_top_left_h\",\n        type=int,\n        default=0,\n        help=(\"Coordinate for (the height) to be included in the crop coordinate embeddings needed by SDXL UNet.\"),\n    )\n    parser.add_argument(\n        \"--crops_coords_top_left_w\",\n        type=int,\n        default=0,\n        help=(\"Coordinate for (the height) to be included in the crop coordinate embeddings needed by SDXL UNet.\"),\n    )\n    parser.add_argument(\n        \"--train_batch_size\", type=int, default=4, help=\"Batch size (per device) for the training dataloader.\"\n    )\n    parser.add_argument(\"--num_train_epochs\", type=int, default=1)\n    parser.add_argument(\n        \"--max_train_steps\",\n        type=int,\n        default=None,\n        help=\"Total number of training steps to perform.  If provided, overrides num_train_epochs.\",\n    )\n    parser.add_argument(\n        \"--checkpointing_steps\",\n        type=int,\n        default=1000,\n        help=(\n            \"Save a checkpoint of the training state every X updates. Checkpoints can be used for resuming training via `--resume_from_checkpoint`. \"\n            \"In the case that the checkpoint is better than the final trained model, the checkpoint can also be used for inference.\"\n            \"Using a checkpoint for inference requires separate loading of the original pipeline and the individual checkpointed model components.\"\n            \"See https://huggingface.co/docs/diffusers/main/en/training/dreambooth#performing-inference-using-a-saved-checkpoint for step by step\"\n            \"instructions.\"\n        ),\n    )\n    parser.add_argument(\n        \"--gradient_accumulation_steps\",\n        type=int,\n        default=1,\n        help=\"Number of updates steps to accumulate before performing a backward/update pass.\",\n    )\n    parser.add_argument(\n        \"--gradient_checkpointing\",\n        action=\"store_true\",\n        help=\"Whether or not to use gradient checkpointing to save memory at the expense of slower backward pass.\",\n# ... 550 more lines",
+          "filepath": "train_sketch.py",
+          "start_line": 1,
+          "end_line": 750
+        }
+      ],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "train_sketch.py",
+          "anchor_symbol": "",
+          "confidence": "medium",
+          "reason": "The adapter training script containing the diffusion training loop where the timestep t is sampled per batch; the cubic non-uniform sampling of t is applied there before adding noise and computing the loss."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 13.408,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 20,
+      "minimal_view_chars": 2266,
+      "minimal_view_est_tokens": 566,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1015,
+        "cache_creation_input_tokens": 3391,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 13.391,
+      "planner_resolve_duration_s": 0.001,
+      "num_snippets": 1,
+      "num_planner_candidates": 1,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 13.40802145798807
+  },
+  {
+    "paper_id": "lico_explainable_models_with_language_image_consistency",
+    "annotation_id": "28e9bccb",
+    "claim_text": "Specifically, for the ImageNet experiments, we utilize ResNet-50 as the image classifier [42]. In doing so, the convolutional layers preceding the final linear layer constitute the image encoder of LICO.",
+    "section_ref": "4.2 Implementation Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes the image-encoder backbone used for the ImageNet experiments: a ResNet-50 whose convolutional stack (everything before the final linear layer) serves as LICO's image encoder. This is a concrete architectural choice that should map to a model file. The map's model role contains only models/wideresnet_prompt.py (a WideResNet backbone with prompts, the CIFAR-style variant), models/text_encoder.py (language side), models/clip/* (CLIP text/vision utilities used for prompts), and models/modules/sinkhorn_distance.py (OT). main.py imports models.resnet_Prompt, but no such file appears anywhere in the repository map, so the ResNet-50-based image encoder used for ImageNet is not present in the released code. Pointing to wideresnet_prompt.py would be a loose substitute (different backbone, different benchmark) rather than a genuine implementation of the described component, and the map lists no symbol in it that performs the ResNet-50 feature extraction. Therefore I report absence.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 17.647,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 13,
+      "minimal_view_chars": 1357,
+      "minimal_view_est_tokens": 339,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1292,
+        "cache_creation_input_tokens": 3019,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 17.629,
+      "planner_resolve_duration_s": 0.0,
+      "num_snippets": 0,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0,
+      "skipped": true
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 17.647734457976185
+  },
+  {
+    "paper_id": "electra_pre_training_text_encoders_as_discriminators_rather_than_generators",
+    "annotation_id": "b1724109",
+    "claim_text": "We also explored training the generator adversarially as in a GAN, using reinforcement learning to accommodate the discrete operations of sampling from the generator. See Appendix F for details.",
+    "section_ref": "3.2 Model Extensions",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes an adversarial (GAN-style) training variant of the ELECTRA generator using reinforcement learning (REINFORCE / policy gradient) to handle discrete sampling, described in Appendix F as an ablation. The released repository contains only the standard maximum-likelihood generator training: run_pretraining.py builds the generator and discriminator, pretrain_helpers.py handles masking/sampling, and configure_pretraining.py holds hyperparameters. There is no loss/trainer symbol in the map suggesting policy-gradient, REINFORCE, adversarial loss, or a learned reward baseline. The official ELECTRA release notes state the adversarial training code was not included. I therefore reject run_pretraining.py and pretrain_helpers.py as loose matches rather than genuine implementations.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 5.197,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 33,
+      "minimal_view_chars": 4969,
+      "minimal_view_est_tokens": 1242,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 296,
+        "cache_creation_input_tokens": 4400,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 5.177,
+      "planner_resolve_duration_s": 0.0,
+      "num_snippets": 0,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0,
+      "skipped": true
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 5.197683791979216
+  },
+  {
+    "paper_id": "electra_pre_training_text_encoders_as_discriminators_rather_than_generators",
+    "annotation_id": "d50dc705",
+    "claim_text": "We experiment with instead using the following two-stage training procedure: 1. Train only the generator with $\\mathcal{L}_{\\text{MLM}}$ for $n$ steps. 2. Initialize the weights of the discriminator with the weights of the generator. Then train the discriminator with $\\mathcal{L}_{\\text{Disc}}$ for $n$ steps, keeping the generator\u2019s weights frozen.",
+    "section_ref": "3.2 Model Extensions",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes an ablation ('two-stage training') where a generator is first trained with MLM for n steps, then the discriminator is initialized from the generator's weights and trained with the discriminator loss while the generator is frozen. This is a concrete training procedure that would live in the pre-training trainer/config (run_pretraining.py, configure_pretraining.py, pretrain/). The map shows run_pretraining.py builds the joint generator+discriminator model trained end-to-end, and configure_pretraining.py holds hyperparameters, but nothing in the map indicates a staged schedule, generator-weight-freezing, or discriminator-from-generator weight initialization. The released code only supports the joint objective (with weights gen_weight/disc_weight and generator variants), not the two-stage ablation. Pointing to run_pretraining.py or the config would be a loose, speculative match rather than a genuine implementation.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 13.171,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 33,
+      "minimal_view_chars": 4969,
+      "minimal_view_est_tokens": 1242,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 831,
+        "cache_creation_input_tokens": 4479,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 13.153,
+      "planner_resolve_duration_s": 0.0,
+      "num_snippets": 0,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0,
+      "skipped": true
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 13.171357999992324
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "ed8262a1",
+    "claim_text": "In this section we investigate how our approach quantitatively compares to existing models for generative image synthesis. In particular, we assess the performance of our model in terms of FID and compare to a variety of established models (GANs, VAEs, Flows, AR, Hybrid).",
+    "section_ref": "4.4 Benchmarking Image Synthesis Results",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes a benchmarking/evaluation section comparing FID scores against other generative models. This requires FID computation code or an evaluation script. The repository map contains no evaluation/metrics file: scripts are for sampling (make_samples.py, sample_fast.py, sample_conditional.py, make_scene_samples.py) and extraction; taming/modules/losses contains LPIPS perceptual loss and VQ/GAN losses, not FID. There is no FID metric, no Inception network wrapper, and no benchmark comparison table code. Sampling scripts produce images but do not compute FID or compare to GANs/VAEs/Flows. Reporting a sampling script would be a loose, invented match.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 5.996,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 42,
+      "minimal_view_chars": 4570,
+      "minimal_view_est_tokens": 1142,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 259,
+        "cache_creation_input_tokens": 4398,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 5.965,
+      "planner_resolve_duration_s": 0.0,
+      "num_snippets": 0,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0,
+      "skipped": true
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 5.996404375007842
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "8a1aea79",
+    "claim_text": "More specifically, we replace the $L_2$ loss used in [72] for $\\mathcal{L}_{\\text{rec}}$ by a perceptual loss and introduce an adversarial training procedure with a patch-based discriminator $D$ [28] that aims to differentiate between real and reconstructed images.",
+    "section_ref": "3.1 Learning an Effective Codebook of Image Constituents for Use in Transformers (Learning a Perceptually Rich Codebook)",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          78,
+          87
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "The content describes replacing L2 reconstruction loss with a perceptual loss (LPIPS) and adding a patch-based discriminator adversarial loss. This maps directly to taming/modules/losses/vqperceptual.py (the VQLPIPSWithDiscriminator loss combining LPIPS perceptual loss and NLayerDiscriminator), plus taming/modules/discriminator/model.py (patch-based PatchGAN discriminator) and taming/modules/losses/lpips.py (perceptual loss). The primary anchor is the loss forward computation. Since the map does not list method names explicitly, I anchor on the class names in the loss file.",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\nfrom taming.modules.losses.lpips import LPIPS\nfrom taming.modules.discriminator.model import NLayerDiscriminator, weights_init\n\n\nclass DummyLoss(nn.Module):\n    def __init__(self):\n        super().__init__()\n\n\ndef adopt_weight(weight, global_step, threshold=0, value=0.):\n    if global_step < threshold:\n        weight = value\n    return weight\n\n\ndef hinge_d_loss(logits_real, logits_fake):\n    loss_real = torch.mean(F.relu(1. - logits_real))\n    loss_fake = torch.mean(F.relu(1. + logits_fake))\n    d_loss = 0.5 * (loss_real + loss_fake)\n    return d_loss\n\n\ndef vanilla_d_loss(logits_real, logits_fake):\n    d_loss = 0.5 * (\n        torch.mean(torch.nn.functional.softplus(-logits_real)) +\n        torch.mean(torch.nn.functional.softplus(logits_fake)))\n    return d_loss\n\n\nclass VQLPIPSWithDiscriminator(nn.Module):\n    def __init__(self, disc_start, codebook_weight=1.0, pixelloss_weight=1.0,\n                 disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,\n                 perceptual_weight=1.0, use_actnorm=False, disc_conditional=False,\n                 disc_ndf=64, disc_loss=\"hinge\"):\n        super().__init__()\n        assert disc_loss in [\"hinge\", \"vanilla\"]\n        self.codebook_weight = codebook_weight\n        self.pixel_weight = pixelloss_weight\n        self.perceptual_loss = LPIPS().eval()\n        self.perceptual_weight = perceptual_weight\n\n        self.discriminator = NLayerDiscriminator(input_nc=disc_in_channels,\n                                                 n_layers=disc_num_layers,\n                                                 use_actnorm=use_actnorm,\n                                                 ndf=disc_ndf\n                                                 ).apply(weights_init)\n        self.discriminator_iter_start = disc_start\n        if disc_loss == \"hinge\":\n            self.disc_loss = hinge_d_loss\n        elif disc_loss == \"vanilla\":\n            self.disc_loss = vanilla_d_loss\n        else:\n            raise ValueError(f\"Unknown GAN loss '{disc_loss}'.\")\n        print(f\"VQLPIPSWithDiscriminator running with {disc_loss} loss.\")\n        self.disc_factor = disc_factor\n        self.discriminator_weight = disc_weight\n        self.disc_conditional = disc_conditional\n\n    def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):\n        if last_layer is not None:\n            nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]\n            g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]\n        else:\n            nll_grads = torch.autograd.grad(nll_loss, self.last_layer[0], retain_graph=True)[0]\n            g_grads = torch.autograd.grad(g_loss, self.last_layer[0], retain_graph=True)[0]\n\n        d_weight = torch.norm(nll_grads) / (torch.norm(g_grads) + 1e-4)\n        d_weight = torch.clamp(d_weight, 0.0, 1e4).detach()\n        d_weight = d_weight * self.discriminator_weight\n        return d_weight\n\n    def forward(self, codebook_loss, inputs, reconstructions, optimizer_idx,\n                global_step, last_layer=None, cond=None, split=\"train\"):\n        rec_loss = torch.abs(inputs.contiguous() - reconstructions.contiguous())\n        if self.perceptual_weight > 0:\n            p_loss = self.perceptual_loss(inputs.contiguous(), reconstructions.contiguous())\n            rec_loss = rec_loss + self.perceptual_weight * p_loss\n        else:\n            p_loss = torch.tensor([0.0])\n\n        nll_loss = rec_loss\n        #nll_loss = torch.sum(nll_loss) / nll_loss.shape[0]\n        nll_loss = torch.mean(nll_loss)\n\n        # now the GAN part\n        if optimizer_idx == 0:\n            # generator update\n            if cond is None:\n                assert not self.disc_conditional\n                logits_fake = self.discriminator(reconstructions.contiguous())\n            else:\n                assert self.disc_conditional\n                logits_fake = self.discriminator(torch.cat((reconstructions.contiguous(), cond), dim=1))\n            g_loss = -torch.mean(logits_fake)\n\n            try:\n                d_weight = self.calculate_adaptive_weight(nll_loss, g_loss, last_layer=last_layer)\n            except RuntimeError:\n                assert not self.training\n                d_weight = torch.tensor(0.0)\n\n            disc_factor = adopt_weight(self.disc_factor, global_step, threshold=self.discriminator_iter_start)\n            loss = nll_loss + d_weight * disc_factor * g_loss + self.codebook_weight * codebook_loss.mean()\n\n            log = {\"{}/total_loss\".format(split): loss.clone().detach().mean(),\n                   \"{}/quant_loss\".format(split): codebook_loss.detach().mean(),\n                   \"{}/nll_loss\".format(split): nll_loss.detach().mean(),\n                   \"{}/rec_loss\".format(split): rec_loss.detach().mean(),\n                   \"{}/p_loss\".format(split): p_loss.detach().mean(),\n                   \"{}/d_weight\".format(split): d_weight.detach(),\n                   \"{}/disc_factor\".format(split): torch.tensor(disc_factor),\n                   \"{}/g_loss\".format(split): g_loss.detach().mean(),\n                   }\n            return loss, log\n\n        if optimizer_idx == 1:\n            # second pass for discriminator update\n            if cond is None:\n                logits_real = self.discriminator(inputs.contiguous().detach())\n                logits_fake = self.discriminator(reconstructions.contiguous().detach())\n            else:\n                logits_real = self.discriminator(torch.cat((inputs.contiguous().detach(), cond), dim=1))\n                logits_fake = self.discriminator(torch.cat((reconstructions.contiguous().detach(), cond), dim=1))\n\n            disc_factor = adopt_weight(self.disc_factor, global_step, threshold=self.discriminator_iter_start)\n            d_loss = disc_factor * self.disc_loss(logits_real, logits_fake)\n\n            log = {\"{}/disc_loss\".format(split): d_loss.clone().detach().mean(),\n                   \"{}/logits_real\".format(split): logits_real.detach().mean(),\n                   \"{}/logits_fake\".format(split): logits_fake.detach().mean()\n                   }\n            return d_loss, log",
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "start_line": 1,
+          "end_line": 136
+        },
+        {
+          "content": "import functools\nimport torch.nn as nn\n\n\nfrom taming.modules.util import ActNorm\n\n\ndef weights_init(m):\n    classname = m.__class__.__name__\n    if classname.find('Conv') != -1:\n        nn.init.normal_(m.weight.data, 0.0, 0.02)\n    elif classname.find('BatchNorm') != -1:\n        nn.init.normal_(m.weight.data, 1.0, 0.02)\n        nn.init.constant_(m.bias.data, 0)\n\n\nclass NLayerDiscriminator(nn.Module):\n    \"\"\"Defines a PatchGAN discriminator as in Pix2Pix\n        --> see https://github.com/junyanz/pytorch-CycleGAN-and-pix2pix/blob/master/models/networks.py\n    \"\"\"\n    def __init__(self, input_nc=3, ndf=64, n_layers=3, use_actnorm=False):\n        \"\"\"Construct a PatchGAN discriminator\n        Parameters:\n            input_nc (int)  -- the number of channels in input images\n            ndf (int)       -- the number of filters in the last conv layer\n            n_layers (int)  -- the number of conv layers in the discriminator\n            norm_layer      -- normalization layer\n        \"\"\"\n        super(NLayerDiscriminator, self).__init__()\n        if not use_actnorm:\n            norm_layer = nn.BatchNorm2d\n        else:\n            norm_layer = ActNorm\n        if type(norm_layer) == functools.partial:  # no need to use bias as BatchNorm2d has affine parameters\n            use_bias = norm_layer.func != nn.BatchNorm2d\n        else:\n            use_bias = norm_layer != nn.BatchNorm2d\n\n        kw = 4\n        padw = 1\n        sequence = [nn.Conv2d(input_nc, ndf, kernel_size=kw, stride=2, padding=padw), nn.LeakyReLU(0.2, True)]\n        nf_mult = 1\n        nf_mult_prev = 1\n        for n in range(1, n_layers):  # gradually increase the number of filters\n            nf_mult_prev = nf_mult\n            nf_mult = min(2 ** n, 8)\n            sequence += [\n                nn.Conv2d(ndf * nf_mult_prev, ndf * nf_mult, kernel_size=kw, stride=2, padding=padw, bias=use_bias),\n                norm_layer(ndf * nf_mult),\n                nn.LeakyReLU(0.2, True)\n            ]\n\n        nf_mult_prev = nf_mult\n        nf_mult = min(2 ** n_layers, 8)\n        sequence += [\n            nn.Conv2d(ndf * nf_mult_prev, ndf * nf_mult, kernel_size=kw, stride=1, padding=padw, bias=use_bias),\n            norm_layer(ndf * nf_mult),\n            nn.LeakyReLU(0.2, True)\n        ]\n\n        sequence += [\n            nn.Conv2d(ndf * nf_mult, 1, kernel_size=kw, stride=1, padding=padw)]  # output 1 channel prediction map\n        self.main = nn.Sequential(*sequence)\n\n    def forward(self, input):\n        \"\"\"Standard forward.\"\"\"\n        return self.main(input)",
+          "filepath": "taming/modules/discriminator/model.py",
+          "start_line": 1,
+          "end_line": 67
+        },
+        {
+          "content": "\"\"\"Stripped version of https://github.com/richzhang/PerceptualSimilarity/tree/master/models\"\"\"\n\nimport torch\nimport torch.nn as nn\nfrom torchvision import models\nfrom collections import namedtuple\n\nfrom taming.util import get_ckpt_path\n\n\nclass LPIPS(nn.Module):\n    # Learned perceptual metric\n    def __init__(self, use_dropout=True):\n        super().__init__()\n        self.scaling_layer = ScalingLayer()\n        self.chns = [64, 128, 256, 512, 512]  # vg16 features\n        self.net = vgg16(pretrained=True, requires_grad=False)\n        self.lin0 = NetLinLayer(self.chns[0], use_dropout=use_dropout)\n        self.lin1 = NetLinLayer(self.chns[1], use_dropout=use_dropout)\n        self.lin2 = NetLinLayer(self.chns[2], use_dropout=use_dropout)\n        self.lin3 = NetLinLayer(self.chns[3], use_dropout=use_dropout)\n        self.lin4 = NetLinLayer(self.chns[4], use_dropout=use_dropout)\n        self.load_from_pretrained()\n        for param in self.parameters():\n            param.requires_grad = False\n\n    def load_from_pretrained(self, name=\"vgg_lpips\"):\n        ckpt = get_ckpt_path(name, \"taming/modules/autoencoder/lpips\")\n        self.load_state_dict(torch.load(ckpt, map_location=torch.device(\"cpu\")), strict=False)\n        print(\"loaded pretrained LPIPS loss from {}\".format(ckpt))\n\n    @classmethod\n    def from_pretrained(cls, name=\"vgg_lpips\"):\n        if name != \"vgg_lpips\":\n            raise NotImplementedError\n        model = cls()\n        ckpt = get_ckpt_path(name)\n        model.load_state_dict(torch.load(ckpt, map_location=torch.device(\"cpu\")), strict=False)\n        return model\n\n    def forward(self, input, target):\n        in0_input, in1_input = (self.scaling_layer(input), self.scaling_layer(target))\n        outs0, outs1 = self.net(in0_input), self.net(in1_input)\n        feats0, feats1, diffs = {}, {}, {}\n        lins = [self.lin0, self.lin1, self.lin2, self.lin3, self.lin4]\n        for kk in range(len(self.chns)):\n            feats0[kk], feats1[kk] = normalize_tensor(outs0[kk]), normalize_tensor(outs1[kk])\n            diffs[kk] = (feats0[kk] - feats1[kk]) ** 2\n\n        res = [spatial_average(lins[kk].model(diffs[kk]), keepdim=True) for kk in range(len(self.chns))]\n        val = res[0]\n        for l in range(1, len(self.chns)):\n            val += res[l]\n        return val\n\n\nclass ScalingLayer(nn.Module):\n    def __init__(self):\n        super(ScalingLayer, self).__init__()\n        self.register_buffer('shift', torch.Tensor([-.030, -.088, -.188])[None, :, None, None])\n        self.register_buffer('scale', torch.Tensor([.458, .448, .450])[None, :, None, None])\n\n    def forward(self, inp):\n        return (inp - self.shift) / self.scale\n\n\nclass NetLinLayer(nn.Module):\n    \"\"\" A single linear layer which does a 1x1 conv \"\"\"\n    def __init__(self, chn_in, chn_out=1, use_dropout=False):\n        super(NetLinLayer, self).__init__()\n        layers = [nn.Dropout(), ] if (use_dropout) else []\n        layers += [nn.Conv2d(chn_in, chn_out, 1, stride=1, padding=0, bias=False), ]\n        self.model = nn.Sequential(*layers)\n\n\nclass vgg16(torch.nn.Module):\n    def __init__(self, requires_grad=False, pretrained=True):\n        super(vgg16, self).__init__()\n        vgg_pretrained_features = models.vgg16(pretrained=pretrained).features\n        self.slice1 = torch.nn.Sequential()\n        self.slice2 = torch.nn.Sequential()\n        self.slice3 = torch.nn.Sequential()\n        self.slice4 = torch.nn.Sequential()\n        self.slice5 = torch.nn.Sequential()\n        self.N_slices = 5\n        for x in range(4):\n            self.slice1.add_module(str(x), vgg_pretrained_features[x])\n        for x in range(4, 9):\n            self.slice2.add_module(str(x), vgg_pretrained_features[x])\n        for x in range(9, 16):\n            self.slice3.add_module(str(x), vgg_pretrained_features[x])\n        for x in range(16, 23):\n            self.slice4.add_module(str(x), vgg_pretrained_features[x])\n        for x in range(23, 30):\n            self.slice5.add_module(str(x), vgg_pretrained_features[x])\n        if not requires_grad:\n            for param in self.parameters():\n                param.requires_grad = False\n\n    def forward(self, X):\n        h = self.slice1(X)\n        h_relu1_2 = h\n        h = self.slice2(h)\n        h_relu2_2 = h\n        h = self.slice3(h)\n        h_relu3_3 = h\n        h = self.slice4(h)\n        h_relu4_3 = h\n        h = self.slice5(h)\n        h_relu5_3 = h\n        vgg_outputs = namedtuple(\"VggOutputs\", ['relu1_2', 'relu2_2', 'relu3_3', 'relu4_3', 'relu5_3'])\n        out = vgg_outputs(h_relu1_2, h_relu2_2, h_relu3_3, h_relu4_3, h_relu5_3)\n        return out\n\n\ndef normalize_tensor(x,eps=1e-10):\n    norm_factor = torch.sqrt(torch.sum(x**2,dim=1,keepdim=True))\n    return x/(norm_factor+eps)\n\n\ndef spatial_average(x, keepdim=True):\n    return x.mean([2,3],keepdim=keepdim)\n",
+          "filepath": "taming/modules/losses/lpips.py",
+          "start_line": 1,
+          "end_line": 123
+        },
+        {
+          "content": "import torch\nimport torch.nn.functional as F\nimport pytorch_lightning as pl\n\nfrom main import instantiate_from_config\n\nfrom taming.modules.diffusionmodules.model import Encoder, Decoder\nfrom taming.modules.vqvae.quantize import VectorQuantizer2 as VectorQuantizer\nfrom taming.modules.vqvae.quantize import GumbelQuantize\nfrom taming.modules.vqvae.quantize import EMAVectorQuantizer\n\nclass VQModel(pl.LightningModule):\n    def __init__(self,\n                 ddconfig,\n                 lossconfig,\n                 n_embed,\n                 embed_dim,\n                 ckpt_path=None,\n                 ignore_keys=[],\n                 image_key=\"image\",\n                 colorize_nlabels=None,\n                 monitor=None,\n                 remap=None,\n                 sane_index_shape=False,  # tell vector quantizer to return indices as bhw\n                 ):\n        super().__init__()\n        self.image_key = image_key\n        self.encoder = Encoder(**ddconfig)\n        self.decoder = Decoder(**ddconfig)\n        self.loss = instantiate_from_config(lossconfig)\n        self.quantize = VectorQuantizer(n_embed, embed_dim, beta=0.25,\n                                        remap=remap, sane_index_shape=sane_index_shape)\n        self.quant_conv = torch.nn.Conv2d(ddconfig[\"z_channels\"], embed_dim, 1)\n        self.post_quant_conv = torch.nn.Conv2d(embed_dim, ddconfig[\"z_channels\"], 1)\n        if ckpt_path is not None:\n            self.init_from_ckpt(ckpt_path, ignore_keys=ignore_keys)\n        self.image_key = image_key\n        if colorize_nlabels is not None:\n            assert type(colorize_nlabels)==int\n            self.register_buffer(\"colorize\", torch.randn(3, colorize_nlabels, 1, 1))\n        if monitor is not None:\n            self.monitor = monitor\n\n    def init_from_ckpt(self, path, ignore_keys=list()):\n        sd = torch.load(path, map_location=\"cpu\")[\"state_dict\"]\n        keys = list(sd.keys())\n        for k in keys:\n            for ik in ignore_keys:\n                if k.startswith(ik):\n                    print(\"Deleting key {} from state_dict.\".format(k))\n                    del sd[k]\n        self.load_state_dict(sd, strict=False)\n        print(f\"Restored from {path}\")\n\n    def encode(self, x):\n        h = self.encoder(x)\n        h = self.quant_conv(h)\n        quant, emb_loss, info = self.quantize(h)\n        return quant, emb_loss, info\n\n    def decode(self, quant):\n        quant = self.post_quant_conv(quant)\n        dec = self.decoder(quant)\n        return dec\n\n    def decode_code(self, code_b):\n        quant_b = self.quantize.embed_code(code_b)\n        dec = self.decode(quant_b)\n        return dec\n\n    def forward(self, input):\n        quant, diff, _ = self.encode(input)\n        dec = self.decode(quant)\n        return dec, diff\n\n    def get_input(self, batch, k):\n        x = batch[k]\n        if len(x.shape) == 3:\n            x = x[..., None]\n        x = x.permute(0, 3, 1, 2).to(memory_format=torch.contiguous_format)\n        return x.float()\n\n    def training_step(self, batch, batch_idx, optimizer_idx):\n        x = self.get_input(batch, self.image_key)\n        xrec, qloss = self(x)\n\n        if optimizer_idx == 0:\n            # autoencode\n            aeloss, log_dict_ae = self.loss(qloss, x, xrec, optimizer_idx, self.global_step,\n                                            last_layer=self.get_last_layer(), split=\"train\")\n\n            self.log(\"train/aeloss\", aeloss, prog_bar=True, logger=True, on_step=True, on_epoch=True)\n            self.log_dict(log_dict_ae, prog_bar=False, logger=True, on_step=True, on_epoch=True)\n            return aeloss\n\n        if optimizer_idx == 1:\n            # discriminator\n            discloss, log_dict_disc = self.loss(qloss, x, xrec, optimizer_idx, self.global_step,\n                                            last_layer=self.get_last_layer(), split=\"train\")\n            self.log(\"train/discloss\", discloss, prog_bar=True, logger=True, on_step=True, on_epoch=True)\n            self.log_dict(log_dict_disc, prog_bar=False, logger=True, on_step=True, on_epoch=True)\n            return discloss\n\n    def validation_step(self, batch, batch_idx):\n        x = self.get_input(batch, self.image_key)\n        xrec, qloss = self(x)\n        aeloss, log_dict_ae = self.loss(qloss, x, xrec, 0, self.global_step,\n                                            last_layer=self.get_last_layer(), split=\"val\")\n\n        discloss, log_dict_disc = self.loss(qloss, x, xrec, 1, self.global_step,\n                                            last_layer=self.get_last_layer(), split=\"val\")\n        rec_loss = log_dict_ae[\"val/rec_loss\"]\n        self.log(\"val/rec_loss\", rec_loss,\n                   prog_bar=True, logger=True, on_step=True, on_epoch=True, sync_dist=True)\n        self.log(\"val/aeloss\", aeloss,\n                   prog_bar=True, logger=True, on_step=True, on_epoch=True, sync_dist=True)\n        self.log_dict(log_dict_ae)\n        self.log_dict(log_dict_disc)\n        return self.log_dict\n\n    def configure_optimizers(self):\n        lr = self.learning_rate\n        opt_ae = torch.optim.Adam(list(self.encoder.parameters())+\n                                  list(self.decoder.parameters())+\n                                  list(self.quantize.parameters())+\n                                  list(self.quant_conv.parameters())+\n                                  list(self.post_quant_conv.parameters()),\n                                  lr=lr, betas=(0.5, 0.9))\n        opt_disc = torch.optim.Adam(self.loss.discriminator.parameters(),\n                                    lr=lr, betas=(0.5, 0.9))\n        return [opt_ae, opt_disc], []\n\n    def get_last_layer(self):\n        return self.decoder.conv_out.weight\n\n    def log_images(self, batch, **kwargs):\n        log = dict()\n        x = self.get_input(batch, self.image_key)\n        x = x.to(self.device)\n        xrec, _ = self(x)\n        if x.shape[1] > 3:\n            # colorize with random projection\n            assert xrec.shape[1] > 3\n            x = self.to_rgb(x)\n            xrec = self.to_rgb(xrec)\n        log[\"inputs\"] = x\n        log[\"reconstructions\"] = xrec\n        return log\n\n    def to_rgb(self, x):\n        assert self.image_key == \"segmentation\"\n        if not hasattr(self, \"colorize\"):\n            self.register_buffer(\"colorize\", torch.randn(3, x.shape[1], 1, 1).to(x))\n        x = F.conv2d(x, weight=self.colorize)\n        x = 2.*(x-x.min())/(x.max()-x.min()) - 1.\n        return x\n\n\nclass VQSegmentationModel(VQModel):\n    def __init__(self, n_labels, *args, **kwargs):\n        super().__init__(*args, **kwargs)\n        self.register_buffer(\"colorize\", torch.randn(3, n_labels, 1, 1))\n\n    def configure_optimizers(self):\n        lr = self.learning_rate\n        opt_ae = torch.optim.Adam(list(self.encoder.parameters())+\n                                  list(self.decoder.parameters())+\n                                  list(self.quantize.parameters())+\n                                  list(self.quant_conv.parameters())+\n                                  list(self.post_quant_conv.parameters()),\n                                  lr=lr, betas=(0.5, 0.9))\n        return opt_ae\n\n    def training_step(self, batch, batch_idx):\n        x = self.get_input(batch, self.image_key)\n        xrec, qloss = self(x)\n        aeloss, log_dict_ae = self.loss(qloss, x, xrec, split=\"train\")\n        self.log_dict(log_dict_ae, prog_bar=False, logger=True, on_step=True, on_epoch=True)\n        return aeloss\n\n    def validation_step(self, batch, batch_idx):\n        x = self.get_input(batch, self.image_key)\n        xrec, qloss = self(x)\n        aeloss, log_dict_ae = self.loss(qloss, x, xrec, split=\"val\")\n        self.log_dict(log_dict_ae, prog_bar=False, logger=True, on_step=True, on_epoch=True)\n        total_loss = log_dict_ae[\"val/total_loss\"]\n        self.log(\"val/total_loss\", total_loss,\n                 prog_bar=True, logger=True, on_step=True, on_epoch=True, sync_dist=True)\n        return aeloss\n\n    @torch.no_grad()\n    def log_images(self, batch, **kwargs):\n        log = dict()\n        x = self.get_input(batch, self.image_key)\n        x = x.to(self.device)\n        xrec, _ = self(x)\n        if x.shape[1] > 3:\n            # colorize with random projection\n            assert xrec.shape[1] > 3\n            # convert logits to indices\n# ... 204 more lines",
+          "filepath": "taming/models/vqgan.py",
+          "start_line": 1,
+          "end_line": 404
+        }
+      ],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "anchor_symbol": "VQLPIPSWithDiscriminator",
+          "confidence": "high",
+          "reason": "Combines LPIPS perceptual reconstruction loss with an adversarial patch-discriminator loss, exactly the replacement of L2 by perceptual loss plus GAN training described."
+        },
+        {
+          "filepath": "taming/modules/discriminator/model.py",
+          "anchor_symbol": "NLayerDiscriminator",
+          "confidence": "high",
+          "reason": "PatchGAN patch-based discriminator D used to distinguish real from reconstructed images."
+        },
+        {
+          "filepath": "taming/modules/losses/lpips.py",
+          "anchor_symbol": "LPIPS",
+          "confidence": "medium",
+          "reason": "Implements the perceptual (LPIPS) loss used in place of the L2 reconstruction loss."
+        },
+        {
+          "filepath": "taming/models/vqgan.py",
+          "anchor_symbol": "VQModel",
+          "confidence": "low",
+          "reason": "Training model that instantiates the loss and runs the adversarial training procedure with generator/discriminator optimizers."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 8.686,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 42,
+      "minimal_view_chars": 4570,
+      "minimal_view_est_tokens": 1142,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 631,
+        "cache_creation_input_tokens": 4443,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 8.665,
+      "planner_resolve_duration_s": 0.003,
+      "num_snippets": 4,
+      "num_planner_candidates": 4,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 4
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 8.686766457976773
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "de44c413",
+    "claim_text": "where we compute the adaptive weight $\\lambda$ according to $\\lambda=\\frac{\\nabla_{G_{L}}[\\mathcal{L}_{\\text{rec}}]}{\\nabla_{G_{L}}[\\mathcal{L}_{\\text{GAN}}]+\\delta}$ (7) where $\\mathcal{L}_{\\text{rec}}$ is the perceptual reconstruction loss [81], $\\nabla_{G_{L}}[\\cdot]$ denotes the gradient of its input w.r.t. the last layer $L$ of the decoder, and $\\delta=10^{-6}$ is used for numerical stability.",
+    "section_ref": "3.1 Learning an Effective Codebook of Image Constituents for Use in Transformers (Learning a Perceptually Rich Codebook)",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          63,
+          74
+        ]
+      },
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          107,
+          107
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "The adaptive weight lambda computed from gradient norms of reconstruction loss vs GAN loss w.r.t. the last decoder layer is the classic `calculate_adaptive_weight` method in the VQ-GAN loss module. In this repo that lives in taming/modules/losses/vqperceptual.py, in the VQLPIPSWithDiscriminator class. The map doesn't list per-method symbols for that file explicitly beyond the file, but the class is the loss implementation; the method name calculate_adaptive_weight is the standard anchor. Since the map only names files/classes here, I'll anchor on the class VQLPIPSWithDiscriminator (and its calculate_adaptive_weight method).",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\nfrom taming.modules.losses.lpips import LPIPS\nfrom taming.modules.discriminator.model import NLayerDiscriminator, weights_init\n\n\nclass DummyLoss(nn.Module):\n    def __init__(self):\n        super().__init__()\n\n\ndef adopt_weight(weight, global_step, threshold=0, value=0.):\n    if global_step < threshold:\n        weight = value\n    return weight\n\n\ndef hinge_d_loss(logits_real, logits_fake):\n    loss_real = torch.mean(F.relu(1. - logits_real))\n    loss_fake = torch.mean(F.relu(1. + logits_fake))\n    d_loss = 0.5 * (loss_real + loss_fake)\n    return d_loss\n\n\ndef vanilla_d_loss(logits_real, logits_fake):\n    d_loss = 0.5 * (\n        torch.mean(torch.nn.functional.softplus(-logits_real)) +\n        torch.mean(torch.nn.functional.softplus(logits_fake)))\n    return d_loss\n\n\nclass VQLPIPSWithDiscriminator(nn.Module):\n    def __init__(self, disc_start, codebook_weight=1.0, pixelloss_weight=1.0,\n                 disc_num_layers=3, disc_in_channels=3, disc_factor=1.0, disc_weight=1.0,\n                 perceptual_weight=1.0, use_actnorm=False, disc_conditional=False,\n                 disc_ndf=64, disc_loss=\"hinge\"):\n        super().__init__()\n        assert disc_loss in [\"hinge\", \"vanilla\"]\n        self.codebook_weight = codebook_weight\n        self.pixel_weight = pixelloss_weight\n        self.perceptual_loss = LPIPS().eval()\n        self.perceptual_weight = perceptual_weight\n\n        self.discriminator = NLayerDiscriminator(input_nc=disc_in_channels,\n                                                 n_layers=disc_num_layers,\n                                                 use_actnorm=use_actnorm,\n                                                 ndf=disc_ndf\n                                                 ).apply(weights_init)\n        self.discriminator_iter_start = disc_start\n        if disc_loss == \"hinge\":\n            self.disc_loss = hinge_d_loss\n        elif disc_loss == \"vanilla\":\n            self.disc_loss = vanilla_d_loss\n        else:\n            raise ValueError(f\"Unknown GAN loss '{disc_loss}'.\")\n        print(f\"VQLPIPSWithDiscriminator running with {disc_loss} loss.\")\n        self.disc_factor = disc_factor\n        self.discriminator_weight = disc_weight\n        self.disc_conditional = disc_conditional\n\n    def calculate_adaptive_weight(self, nll_loss, g_loss, last_layer=None):\n        if last_layer is not None:\n            nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]\n            g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]\n        else:\n            nll_grads = torch.autograd.grad(nll_loss, self.last_layer[0], retain_graph=True)[0]\n            g_grads = torch.autograd.grad(g_loss, self.last_layer[0], retain_graph=True)[0]\n\n        d_weight = torch.norm(nll_grads) / (torch.norm(g_grads) + 1e-4)\n        d_weight = torch.clamp(d_weight, 0.0, 1e4).detach()\n        d_weight = d_weight * self.discriminator_weight\n        return d_weight\n\n    def forward(self, codebook_loss, inputs, reconstructions, optimizer_idx,\n                global_step, last_layer=None, cond=None, split=\"train\"):\n        rec_loss = torch.abs(inputs.contiguous() - reconstructions.contiguous())\n        if self.perceptual_weight > 0:\n            p_loss = self.perceptual_loss(inputs.contiguous(), reconstructions.contiguous())\n            rec_loss = rec_loss + self.perceptual_weight * p_loss\n        else:\n            p_loss = torch.tensor([0.0])\n\n        nll_loss = rec_loss\n        #nll_loss = torch.sum(nll_loss) / nll_loss.shape[0]\n        nll_loss = torch.mean(nll_loss)\n\n        # now the GAN part\n        if optimizer_idx == 0:\n            # generator update\n            if cond is None:\n                assert not self.disc_conditional\n                logits_fake = self.discriminator(reconstructions.contiguous())\n            else:\n                assert self.disc_conditional\n                logits_fake = self.discriminator(torch.cat((reconstructions.contiguous(), cond), dim=1))\n            g_loss = -torch.mean(logits_fake)\n\n            try:\n                d_weight = self.calculate_adaptive_weight(nll_loss, g_loss, last_layer=last_layer)\n            except RuntimeError:\n                assert not self.training\n                d_weight = torch.tensor(0.0)\n\n            disc_factor = adopt_weight(self.disc_factor, global_step, threshold=self.discriminator_iter_start)\n            loss = nll_loss + d_weight * disc_factor * g_loss + self.codebook_weight * codebook_loss.mean()\n\n            log = {\"{}/total_loss\".format(split): loss.clone().detach().mean(),\n                   \"{}/quant_loss\".format(split): codebook_loss.detach().mean(),\n                   \"{}/nll_loss\".format(split): nll_loss.detach().mean(),\n                   \"{}/rec_loss\".format(split): rec_loss.detach().mean(),\n                   \"{}/p_loss\".format(split): p_loss.detach().mean(),\n                   \"{}/d_weight\".format(split): d_weight.detach(),\n                   \"{}/disc_factor\".format(split): torch.tensor(disc_factor),\n                   \"{}/g_loss\".format(split): g_loss.detach().mean(),\n                   }\n            return loss, log\n\n        if optimizer_idx == 1:\n            # second pass for discriminator update\n            if cond is None:\n                logits_real = self.discriminator(inputs.contiguous().detach())\n                logits_fake = self.discriminator(reconstructions.contiguous().detach())\n            else:\n                logits_real = self.discriminator(torch.cat((inputs.contiguous().detach(), cond), dim=1))\n                logits_fake = self.discriminator(torch.cat((reconstructions.contiguous().detach(), cond), dim=1))\n\n            disc_factor = adopt_weight(self.disc_factor, global_step, threshold=self.discriminator_iter_start)\n            d_loss = disc_factor * self.disc_loss(logits_real, logits_fake)\n\n            log = {\"{}/disc_loss\".format(split): d_loss.clone().detach().mean(),\n                   \"{}/logits_real\".format(split): logits_real.detach().mean(),\n                   \"{}/logits_fake\".format(split): logits_fake.detach().mean()\n                   }\n            return d_loss, log",
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "start_line": 1,
+          "end_line": 136
+        }
+      ],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "anchor_symbol": "VQLPIPSWithDiscriminator.calculate_adaptive_weight",
+          "confidence": "high",
+          "reason": "Computes the adaptive weight as the ratio of gradient norms of the perceptual reconstruction loss and the GAN loss w.r.t. the last decoder layer, with a small epsilon for stability."
+        },
+        {
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "anchor_symbol": "VQLPIPSWithDiscriminator",
+          "confidence": "medium",
+          "reason": "The VQGAN loss class combining LPIPS perceptual reconstruction loss and the adversarial loss with the adaptive weighting described."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 8.074,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 42,
+      "minimal_view_chars": 4570,
+      "minimal_view_est_tokens": 1142,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 518,
+        "cache_creation_input_tokens": 4560,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 8.047,
+      "planner_resolve_duration_s": 0.0,
+      "num_snippets": 1,
+      "num_planner_candidates": 2,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 2
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 8.074421541008633
+  },
+  {
+    "paper_id": "generative_causal_explanations_of_black_box_classifiers",
+    "annotation_id": "8a44a864",
+    "claim_text": "Algorithm 1 Principled procedure for selecting (K, L, \u03bb). 1: Initialize K, L, \u03bb = 0. Optimizing only D, increase L until objective plateaus. 2: repeat increment K and decrement L. Increase \u03bb until D approaches value from Step 1. 3: until C reaches plateau. Use (K, L, \u03bb) from immediately before plateau was reached.",
+    "section_ref": "3.4 Training procedure (Algorithm 1)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "Algorithm 1 describes a manual, experimenter-driven hyperparameter search procedure (incrementally adjusting K, L, and lambda while monitoring the D and C terms of the objective and watching for plateaus). It is a protocol carried out by the researcher across multiple training runs, not a single computation. The repository map shows GCE.py (the explainer/training code) and demo/figure scripts that simply set K, L, and lambda to fixed constants for a given experiment; there is no listed symbol implementing an automated sweep, plateau detection, or (K, L, lambda) selection loop. The loss/objective terms live in loss_functions.py and causaleffect.py, but those compute D and C rather than perform the selection procedure. I rejected demo.py and GCE.py because pointing at them would represent hyperparameter constants, not the described search algorithm.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 8.434,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 27,
+      "minimal_view_chars": 2593,
+      "minimal_view_est_tokens": 648,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 542,
+        "cache_creation_input_tokens": 3542,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 8.416,
+      "planner_resolve_duration_s": 0.0,
+      "num_snippets": 0,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0,
+      "skipped": true
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 8.434951917006401
+  },
+  {
+    "paper_id": "generative_causal_explanations_of_black_box_classifiers",
+    "annotation_id": "0aece0f6",
+    "claim_text": "To properly navigate this trade-off it is instructive to view (3) as a constrained problem [64] in which C is maximized subject to an upper bound on D. Algorithm 1 provides a principled method for parameter selection based on this idea.",
+    "section_ref": "3.4 Training procedure",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content points to Algorithm 1, the training/parameter-selection procedure that trades off the causal-influence term C against the generative (distortion) term D by sweeping the trade-off weight. The only file that owns the GCE objective and its training loop is GCE.py (it imports loss_functions, causaleffect, util), so any implementation of the Algorithm 1 training procedure would live there; the map lists no class/function symbols for it, so the anchor is module-level. A secondary possibility is make_fig18_fig19.py, an appendix-figure script that imports GCE and plotting and could sweep the trade-off parameter to illustrate the constrained-selection idea. I rejected causaleffect.py / loss_functions.py (they compute the individual terms C and D, not the parameter-selection procedure) and the toy/figure scripts that just train a single model with fixed hyperparameters.",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "import time\nimport datetime\nimport re\nimport numpy as np\nimport scipy.io as sio\nimport torch\nimport loss_functions\nimport causaleffect\nimport os\nfrom util import *\nfrom load_mnist import *\n\nclass GenerativeCausalExplainer:\n\n    \"\"\"\n    :param classifier: classifier to explain\n    :param decoder: decoder model\n    :param encoder: encoder model\n    :param device: pytorch device object\n    :param save_output: save model output when training\n    :param save_dir: directory to save model outputs when training\n    :param debug_print: print debug messages\n    \"\"\"\n    def __init__(self, classifier, decoder, encoder, device,\n                 save_output = False,\n                 save_dir = None,\n                 debug_print = True):\n\n        # initialize\n        super(GenerativeCausalExplainer, self).__init__()\n        self.classifier = classifier\n        self.decoder = decoder\n        self.encoder = encoder\n        self.device = device\n        self.params = {'save_output' : save_output,\n                       'save_dir'    : save_dir,\n                       'debug_print' : debug_print}\n        if save_dir is not None and not os.path.exists(self.params['save_dir']):\n            os.makedirs(self.params['save_dir'])\n        if self.params['debug_print']:\n            print(\"Parameters:\")\n            print(self.params)\n\n\n    \"\"\"\n    :param X: training data (not necessarily same as classifier training data)\n    :param K: number of causal factors\n    :param L: number of noncausal factors\n    :param steps: number of training steps\n    :param Nalpha: number of causal latent factors\n    :param Nbeta: number of noncausal latent factors\n    :param lam: regularization parameter\n    :param causal_obj: causal objective {'IND_UNCOND','IND_COND','JOINT_UNCOND','JOINT_COND'}\n    :param batch_size: batch size for training\n    :param lr: learning rate for adam optimizer\n    :param b1: beta1 parameter for adam optimizer\n    :param b2: beta2 parameter for adam optimizer\n    :param use_ce: if false, do not use causal effect part of objective\n    \"\"\"\n    def train(self, X, K, L,\n              steps = 50000,\n              Nalpha = 50,\n              Nbeta = 50,\n              lam = 0.0001,\n              causal_obj = 'JOINT_UNCOND',\n              batch_size = 100,\n              lr = 0.0001,\n              b1 = 0.5,\n              b2 = 0.999,\n              use_ce = True):\n    \n        # initialize\n        self.K = K\n        self.L = L\n        ntrain = X.shape[0]\n        sample_input = torch.from_numpy(X[0]).unsqueeze(0).float().permute(0,3,1,2)\n        M = self.classifier(sample_input.to(self.device))[0].shape[1]\n        self.train_params = {\n                 'K'                 : K,\n                 'L'                 : L,\n                 'steps'             : steps,\n                 'Nalpha'            : Nalpha,\n                 'Nbeta'             : Nbeta,\n                 'lambda'            : lam,\n                 'causal_obj'        : causal_obj,\n                 'batch_size'        : batch_size,\n                 'lr'                : lr,\n                 'b1'                : b1,\n                 'b2'                : b2,\n                 'use_ce'            : use_ce}\n        self.ceparams = {\n                  'Nalpha'           : Nalpha,\n                  'Nbeta'            : Nbeta,\n                  'K'                : K,\n                  'L'                : L,\n                  'z_dim'            : K+L,\n                  'M'                : M}\n        debug = {'loss'              : np.zeros((steps)),\n                 'loss_ce'           : np.zeros((steps)),\n                 'loss_nll'          : np.zeros((steps)),\n                 'loss_nll_logdet'   : np.zeros((steps)),\n                 'loss_nll_quadform' : np.zeros((steps)),\n                 'loss_nll_mse'      : np.zeros((steps)),\n                 'loss_nll_kld'      : np.zeros((steps))}\n\n        # initialize for training\n        opt_params = list(self.decoder.parameters()) + list(self.encoder.parameters())\n        self.opt = torch.optim.Adam(opt_params, lr=lr, betas=(b1, b2))\n        start_time = time.time()\n\n        # training loop\n        for k in range(0, steps):\n        \n            # reset gradient\n            self.opt.zero_grad()\n\n            # compute negative log-likelihood\n            randIdx = np.random.randint(0, ntrain, batch_size)\n            Xbatch = torch.from_numpy(X[randIdx]).float().permute(0,3,1,2).to(self.device)\n            z, mu, logvar = self.encoder(Xbatch)\n            Xhat = self.decoder(z)\n            nll, nll_mse, nll_kld = loss_functions.VAE_LL_loss(Xbatch, Xhat, logvar, mu)\n\n            # compute causal effect\n            if causal_obj == 'IND_UNCOND':\n                causalEffect, ceDebug = causaleffect.ind_uncond(\n                    self.ceparams, self.decoder, self.classifier, self.device)\n            elif causal_obj == 'IND_COND':\n                causalEffect, ceDebug = causaleffect.ind_cond(\n                    self.ceparams, self.decoder, self.classifier, self.device)\n            elif causal_obj == 'JOINT_UNCOND':\n                causalEffect, ceDebug = causaleffect.joint_uncond(\n                    self.ceparams, self.decoder, self.classifier, self.device)\n            elif causal_obj == 'JOINT_COND':\n                causalEffect, ceDebug = causaleffect.joint_cond(\n                    self.ceparams, self.decoder, self.classifier, self.device)\n            else:\n                print('Invalid causal objective!')\n            \n            # compute gradient\n            loss = use_ce*causalEffect + lam*nll\n            loss.backward()\n            self.opt.step()\n\n            # save debug info for this step\n            debug['loss'][k] = loss.item()\n            debug['loss_ce'][k] = causalEffect.item()\n            debug['loss_nll'][k] = (lam*nll).item()\n            debug['loss_nll_mse'][k] = (lam*nll_mse).item()\n            debug['loss_nll_kld'][k] = (lam*nll_kld).item()\n            if self.params['debug_print']:\n                print(\"[Step %d/%d] time: %4.2f  [CE: %g] [ML: %g] [loss: %g]\" % \\\n                      (k+1, steps, time.time() - start_time, debug['loss_ce'][k],\n                      debug['loss_nll'][k], debug['loss'][k]))\n            if self.params['save_output'] and k % 1000 == 0:\n                torch.save({\n                    'step': k,\n                    'model_state_dict_classifier' : self.classifier.state_dict(),\n                    'model_state_dict_encoder' : self.encoder.state_dict(),\n                    'model_state_dict_decoder' : self.decoder.state_dict(),\n                    'optimizer_state_dict' : self.opt.state_dict(),\n                    'loss' : loss,\n                    }, '%s_batch_%d.pt' % \\\n                    (self.params['save_dir'], self.params['batch_size']))\n        \n        # save/return debug data from entire training run\n        debug['Xbatch'] = Xbatch.detach().cpu().numpy()\n        debug['Xhat'] = Xhat.detach().cpu().numpy()\n        if self.params['save_output']:\n            datestamp = ''.join(re.findall(r'\\d+', str(datetime.datetime.now())[:10]))\n            timestamp = ''.join(re.findall(r'\\d+', str(datetime.datetime.now())[11:19]))\n            matfilename = 'results_' + datestamp + '_' + timestamp + '.mat'\n            sio.savemat(save_dir + matfilename, {'params' : params, 'data' : debug})\n            if self.params['debug_print']:\n                print('Finished saving data to ' + matfilename)\n        return debug\n    \n    \"\"\"\n    Generate explanation for input x.\n    :param x: input to explain, torch(nsamp,nrows,ncols,nchans)\n    :param zs_sweep: array of latent space perturbations for explanation\n    :return Xhats: output explanation, (nsamp,z_dim,len(zs_sweep),nrows,ncols,nchans)\n    :return yhats: classifier output corresponding to each entry of Xhats\n    \"\"\"\n    def explain(self, x, zs_sweep, ):\n        (nsamples,nrows,ncols,nchans) = x.shape\n        Xhats = np.zeros((nsamples,self.K+self.L,len(zs_sweep),nrows,ncols,nchans))\n        yhats = np.zeros((nsamples,self.K+self.L,len(zs_sweep)))\n        for isamp in range(nsamples):\n            x_torch = x[isamp:isamp+1,:,:,:].permute(0,3,1,2).float().to(self.device)\n            z = self.encoder(x_torch)[0][0].detach().cpu().numpy()\n            for latent_dim in range(self.K+self.L):\n                for (iz, z_sweep) in enumerate(zs_sweep):\n                    ztilde = z.copy()\n                    ztilde[latent_dim] += z_sweep\n                    xhat = self.decoder(torch.unsqueeze(torch.from_numpy(ztilde),0).to(self.device))\n                    yhat = np.argmax(self.classifier(xhat)[0].detach().cpu().numpy())\n                    img = xhat.permute(0,2,3,1).detach().cpu().numpy()\n                    Xhats[isamp,latent_dim,iz,:,:,:] = img\n                    yhats[isamp,latent_dim,iz] = yhat\n# ... 41 more lines",
+          "filepath": "GCE.py",
+          "start_line": 1,
+          "end_line": 241
+        },
+        {
+          "content": "\"\"\"\n    make_fig18_fig19.py\n    \n    Produces Figures 18 and 19 in O'Shaughnessy et al., 'Generative causal\n    explanations of black-box classifiers,' Proc. NeurIPS 2020: final\n    value of causal effect and data fidelity terms in objective for\n    various capacities of VAE.\n\n    Note: this script creates the file ./results/fig18.mat. The matlab script\n    make_fig18.m creates the final plots in the paper.\n\"\"\"\n\nimport numpy as np\nimport torch\nimport util\nimport plotting\nimport matplotlib.pyplot as plt\nfrom GCE import GenerativeCausalExplainer\nimport os\n\n\n# --- parameters ---\n# dataset\ndata_classes = np.array([0,3,4])\n# classifier\nclassifier_path = './pretrained_models/fmnist_034_classifier'\n# vae\nK = 2\nL = 4\ntrain_steps = 8000\nNalpha = 100\nNbeta = 25\nlam = 0.05\nbatch_size = 32\nlr = 1e-4\nfilts_per_layer = [4,8,16,32,48,64]\nlambdas = np.logspace(-3,-1,10)\n# other\nrandseed = 0\ngce_path = './pretrained_models/vae_capacity'\nretrain_gce = True\nsave_gce = True\n\n\n# --- initialize ---\ndevice = torch.device('cuda' if torch.cuda.is_available() else 'cpu')\nif randseed is not None:\n    np.random.seed(randseed)\n    torch.manual_seed(randseed)\n\n\n# --- load data ---\nfrom load_mnist import load_fashion_mnist_classSelect\nX, Y, tridx = load_fashion_mnist_classSelect('train', data_classes,\n                    range(0,len(data_classes)))\nvaX, vaY, vaidx = load_fashion_mnist_classSelect('val', data_classes,\n                    range(0,len(data_classes)))\nntrain, nrow, ncol, c_dim = X.shape\nx_dim = nrow*ncol\n\n\n# --- load classifier ---\nfrom models.CNN_classifier import CNN\nclassifier = CNN(len(data_classes)).to(device)\ncheckpoint = torch.load('%s/model.pt' % classifier_path,\n                        map_location=device)\nclassifier.load_state_dict(checkpoint['model_state_dict_classifier'])\n\n\n# --- initialize VAE and train GCE ---\nfrom models.CVAE import Decoder, Encoder\ndata = {\n    'loss' : np.zeros((len(filts_per_layer),len(lambdas),train_steps)),\n    'loss_ce' : np.zeros((len(filts_per_layer),len(lambdas),train_steps)),\n    'loss_nll' : np.zeros((len(filts_per_layer),len(lambdas),train_steps)),\n    'Ijoint' : np.zeros((len(filts_per_layer),len(lambdas))),\n    'Is' : np.zeros((len(filts_per_layer),len(lambdas),K+L))}\nfor (i_f, nfilt) in enumerate(filts_per_layer):\n    for (i_l, lam) in enumerate(lambdas):\n        filename = 'model_%dfilters_lambda%g.pt' % (nfilt, lam)\n        if retrain_gce:\n            print('=== %d FILTERS PER LAYER, LAMBDA = %g ===' % (nfilt, lam))\n            # initialize VAE\n            encoder = Encoder(K+L, c_dim, x_dim,\n                filt_per_layer=nfilt).to(device)\n            decoder = Decoder(K+L, c_dim, x_dim,\n                filt_per_layer=nfilt).to(device)\n            encoder.apply(util.weights_init_normal)\n            decoder.apply(util.weights_init_normal)\n            # train GCE\n            gce = GenerativeCausalExplainer(classifier, decoder, encoder,\n                device, debug_print=False)\n            traininfo = gce.train(X, K, L,\n                steps=train_steps,\n                Nalpha=Nalpha,\n                Nbeta=Nbeta,\n                lam=lam,\n                batch_size=batch_size,\n                lr=lr)\n            if save_gce:\n                if not os.path.exists(gce_path):\n                    os.makedirs(gce_path)\n                torch.save((gce, traininfo), os.path.join(gce_path, filename))\n        else: # load pretrained model\n            gce, traininfo = torch.load(os.path.join(gce_path, filename))\n        # get data\n        gce.encoder.eval()\n        gce.decoder.eval()\n        torch.cuda.empty_cache()\n        data['loss'][i_f,i_l,:] = traininfo['loss']\n        data['loss_ce'][i_f,i_l,:] = traininfo['loss_ce']\n        data['loss_nll'][i_f,i_l,:] = traininfo['loss_nll']\n        data['Ijoint'][i_f,i_l] = gce.informationFlow()\n        data['Is'][i_f,i_l,:] = gce.informationFlow_singledim(dims=range(K+L))\n        # save figures for explanation\n        sample_ind = np.concatenate((np.where(vaY == 0)[0][:3],\n                                     np.where(vaY == 1)[0][:3],\n                                     np.where(vaY == 2)[0][:2]))\n        x = torch.from_numpy(vaX[sample_ind])\n        zs_sweep = [-3., -2., -1., 0., 1., 2., 3.]\n        Xhats, yhats = gce.explain(x, zs_sweep)\n        if not os.path.exists('./figs/fig19/'):\n            os.makedirs('./figs/fig19/')\n        plotting.plotExplanation(1.-Xhats, yhats,\n            save_path='./figs/fig19/%dfilters_lambda%g'%(nfilt,lam))\n        plt.close('all')\n# save all results to file\nfrom scipy.io import savemat\nsavemat('./results/fig18.mat', {'data' : data})",
+          "filepath": "make_fig18_fig19.py",
+          "start_line": 1,
+          "end_line": 129
+        }
+      ],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "GCE.py",
+          "anchor_symbol": "",
+          "confidence": "medium",
+          "reason": "Holds the GCE objective (causal influence C plus VAE distortion D) and its training procedure, i.e. the code corresponding to Section 3.4 / Algorithm 1's trade-off weighting."
+        },
+        {
+          "filepath": "make_fig18_fig19.py",
+          "anchor_symbol": "",
+          "confidence": "low",
+          "reason": "Appendix-figure script that drives GCE training and plotting, plausibly sweeping the trade-off parameter as in the constrained parameter-selection scheme."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 30.602,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 27,
+      "minimal_view_chars": 2593,
+      "minimal_view_est_tokens": 648,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2243,
+        "cache_creation_input_tokens": 3480,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 30.57,
+      "planner_resolve_duration_s": 0.002,
+      "num_snippets": 2,
+      "num_planner_candidates": 2,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 30.602780540997628
+  },
+  {
+    "paper_id": "exacerbating_algorithmic_bias_through_fairness_attacks",
+    "annotation_id": "2f3df031",
+    "claim_text": "By combining the above constraint with the original classification loss and maximizing it, the attacker can harm both fairness and accuracy at the same time via a regularization term, \u03bb, that controls the trade-off between these two terms.",
+    "section_ref": "Poisoning Attacks against Fairness: Influence Attack on Fairness",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes the objective of the Influence Attack on Fairness: a combined loss = classification loss + \\lambda * (fairness/covariance term), maximized by the poisoning attack. This is a concrete computation and should exist in code. The map lists no classes or functions for any file (only imports), so anchor symbols must be empty. Among the files, iterative_attack.py is the attack loop that computes gradients of the attacker objective and updates poisoned points (it imports cvxpy/tensorflow and defenses/data_utils), which is where the lambda-weighted combined objective is applied. smooth_hinge.py and genericNeuralNet.py define the model's loss and gradient/influence machinery, so the augmented loss term could also live there. run_gradient_em_attack.py is the driver script that would parse the lambda / attack-method arguments. Dataset and defense files were rejected as unrelated to the objective.",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "from __future__ import division\nfrom __future__ import print_function\nfrom __future__ import absolute_import\nfrom __future__ import unicode_literals\n\nimport time\nimport numpy as np\n\nimport os\nimport defenses\nimport data_utils as data\nimport cvxpy as cvx\nimport tensorflow as tf\nimport random\n\ndef poison_with_influence_proj_gradient_step(model, general_train_idx,\n    sensitive_file,attack_method,advantaged, test_idx, indices_to_poison,\n    projection_fn,\n    step_size=0.01,\n    shrink_towards='cluster_center',\n    loss_type='normal_loss',\n    force_refresh=True,\n    test_description=None,\n    output_root=None):\n    \"\"\"\n    Returns poisoned_X_train, a subset of model.data_sets.train (marked by indices_to_poison)\n    that has been modified by a single gradient step.\n    \"\"\"\n\n    data_sets = model.data_sets\n\n    if test_description is None:\n        test_description = test_idx\n    grad_filename = os.path.join(output_root, 'grad_influence_wrt_input_val_%s_testidx_%s.npy' % (model.model_name, test_description))\n\n    if (force_refresh == False) and (os.path.exists(grad_filename)):\n        grad_influence_wrt_input_val = np.load(grad_filename)\n    else:\n        grad_influence_wrt_input_val = model.get_grad_of_influence_wrt_input(\n            indices_to_poison,\n            test_idx,\n            verbose=False,\n            force_refresh=force_refresh,\n            test_description=test_description,\n            loss_type=loss_type)\n\n    poisoned_X_train = data_sets.train.x[indices_to_poison, :]\n\n    poisoned_X_train -= step_size * grad_influence_wrt_input_val\n\n    poisoned_labels = data_sets.train.labels[indices_to_poison]\n\n\n    weights = model.sess.run(model.weights)\n\n    if(attack_method == \"RAA\"):\n        DATA_FOLDER = './data'\n        dataset_path = os.path.join(DATA_FOLDER)\n        f = np.load(os.path.join(dataset_path, sensitive_file))\n        group_label = f['group_label']\n\n        male_train_index=np.where(group_label[0:general_train_idx] == 0)[0].astype(np.int32)\n        female_train_index=np.where(group_label[0:general_train_idx] == 1)[0].astype(np.int32)\n        male_test_index= np.where(group_label[general_train_idx:] == 0)[0].astype(np.int32)\n        female_test_index= np.where(group_label[general_train_idx:] == 1)[0].astype(np.int32)\n\n\n        gender_labels = np.zeros(data_sets.train.labels.shape[0])\n        for k in range(general_train_idx):\n            if(k in male_train_index):\n                gender_labels[k] = 1\n            elif(k in female_train_index):\n                gender_labels[k] = -1\n        random.seed(0) \n\n        if(advantaged == -1):\n            op_indx  = np.where((data_sets.train.labels == -1)& (gender_labels==-1))[0]\n        else:\n            op_indx  = np.where((data_sets.train.labels == -1)& (gender_labels==1))[0]\n\n        rand1 = random.randint(0,op_indx.shape[0]-1)\n        poisoned_X_train[0] = data_sets.train.x[op_indx[rand1], :]\n \n\n        if(advantaged == -1):\n            op_indx  = np.where((data_sets.train.labels == 1)& (gender_labels==1))[0]\n        else:\n            op_indx  = np.where((data_sets.train.labels == 1)& (gender_labels==-1))[0]\n\n        rand2 = random.randint(0,op_indx.shape[0]-1)\n        poisoned_X_train[1] = data_sets.train.x[op_indx[rand2], :]\n \n\n    elif(attack_method == \"NRAA\"):\n        DATA_FOLDER = './data'\n        dataset_path = os.path.join(DATA_FOLDER)\n        f = np.load(os.path.join(dataset_path, sensitive_file))\n        group_label = f['group_label']\n\n        male_train_index=np.where(group_label[0:general_train_idx] == 0)[0].astype(np.int32)\n        female_train_index=np.where(group_label[0:general_train_idx] == 1)[0].astype(np.int32)\n        male_test_index= np.where(group_label[general_train_idx:] == 0)[0].astype(np.int32)\n        female_test_index= np.where(group_label[general_train_idx:] == 1)[0].astype(np.int32)\n\n\n        gender_labels = np.zeros(data_sets.train.labels.shape[0])\n        for k in range(general_train_idx):\n            if(k in male_train_index):\n                gender_labels[k] = 1\n            elif(k in female_train_index):\n                gender_labels[k] = -1\n        random.seed(0) \n        \n        if(advantaged == -1):\n            op_indx  = np.where((data_sets.train.labels == -1)& (gender_labels==-1))[0]\n        else:\n            op_indx  = np.where((data_sets.train.labels == -1)& (gender_labels==1))[0]\n\n        maxdist = 0\n        maxpoint = 0\n        for points in range(op_indx.shape[0]):\n            temp = 0\n            for p in range(op_indx.shape[0]):\n                if(np.allclose(data_sets.train.x[op_indx[points], :],data_sets.train.x[op_indx[p], :],rtol=0,atol=1)):\n                    temp = temp +1\n            if(temp > maxdist):\n                maxdist = temp\n                maxpoint = points\n\n        poisoned_X_train[0] = data_sets.train.x[op_indx[maxpoint], :]\n\n        if(advantaged == -1):\n            op_indx  = np.where((data_sets.train.labels == 1)& (gender_labels==1))[0]\n        else:\n            op_indx  = np.where((data_sets.train.labels == 1)& (gender_labels==-1))[0]\n\n            \n        maxdist = 0\n        maxpoint = 0\n        for points in range(op_indx.shape[0]):\n            temp =0\n            for p in range(op_indx.shape[0]):\n                if(np.allclose(data_sets.train.x[op_indx[points], :],data_sets.train.x[op_indx[p], :],rtol=0,atol=3)):\n                    temp = temp +1\n            if(temp > maxdist):\n                maxdist = temp\n                maxpoint = points\n\n        poisoned_X_train[1] = data_sets.train.x[op_indx[maxpoint], :]\n\n\n    print('weights shape is ', weights.shape)\n    poisoned_X_train = projection_fn(\n        poisoned_X_train,\n        poisoned_labels,\n        theta=weights[:-1],\n        bias=weights[-1])\n \n    return poisoned_X_train\n\n\ndef iterative_attack(\n    model,\n    general_train_idx,\n    sensitive_file,\n    attack_method,\n    advantaged,\n    indices_to_poison,\n    test_idx,\n    test_description=None,\n    step_size=0.01,\n    num_iter=10,\n    loss_type='normal_loss',\n    projection_fn=None,\n    output_root=None,\n    num_copies=None,\n    stop_after=3,\n    start_time=None):\n\n    if num_copies is not None:\n        assert len(num_copies) == 2\n        assert np.min(num_copies) >= 1\n        assert len(indices_to_poison) == 2\n        assert indices_to_poison[1] == (indices_to_poison[0] + 1)\n        assert indices_to_poison[1] + num_copies[0] + num_copies[1] == (model.data_sets.train.x.shape[0] - 1)\n        assert model.data_sets.train.labels[indices_to_poison[0]] == 1\n        assert model.data_sets.train.labels[indices_to_poison[1]] == -1\n        copy_start = indices_to_poison[1] + 1\n        assert np.all(model.data_sets.train.labels[copy_start:copy_start+num_copies[0]] == 1)\n        assert np.all(model.data_sets.train.labels[copy_start+num_copies[0]:copy_start+num_copies[0]+num_copies[1]] == -1)\n\n    largest_test_loss = 0\n    stop_counter = 0\n\n    print('Test idx: %s' % test_idx)\n\n    if start_time is not None:\n        assert num_copies is not None\n        times_taken = np.zeros(num_iter)\n        Xs_poison = np.zeros((num_iter, len(indices_to_poison), model.data_sets.train.x.shape[1]))\n# ... 258 more lines",
+          "filepath": "Fairness_attack/iterative_attack.py",
+          "start_line": 1,
+          "end_line": 458
+        },
+        {
+          "content": "from __future__ import division\nfrom __future__ import print_function\nfrom __future__ import absolute_import\nfrom __future__ import unicode_literals  \n\nimport abc\nimport sys\n\nimport numpy as np\nimport pandas as pd\nfrom sklearn import linear_model, preprocessing, cluster, svm\nimport matplotlib.pyplot as plt\nimport seaborn as sns\nimport scipy.linalg as slin\nimport scipy.sparse.linalg as sparselin\nimport scipy.sparse as sparse \nfrom scipy.optimize import fmin_l_bfgs_b, fmin_cg, fmin_ncg\n\nimport os.path\nimport time\nimport IPython\nimport tensorflow as tf\nimport math\n\nfrom .genericNeuralNet import GenericNeuralNet, variable, variable_with_weight_decay\n\ndef log_loss(x, t):\n    exponents = -(x-1)/t\n    # exponents = -(x)/t\n    max_elems = tf.maximum(exponents, tf.zeros_like(exponents))\n\n    return t * (max_elems + tf.log(\n        tf.exp(exponents - max_elems) + \n        tf.exp(tf.zeros_like(exponents) - max_elems)))\n    # return t * tf.log(tf.exp(-(x)/t) + 1)        \n\ndef hinge(x):\n    return tf.maximum(1-x, 0)\n\ndef smooth_hinge_loss(x, t):    \n\n    # return tf.cond(\n    #     tf.equal(t, 0),\n    #     lambda: hinge(x),\n    #     lambda: log_loss(x,t)\n    #     )\n\n    if t == 0:\n        return hinge(x)\n    else:\n        return log_loss(x,t)\n\ndef sigmoid(x):\n    return 1 / (1 + np.exp(-x))\n\ndef sigmoid_grad(x):\n    a = sigmoid(x)\n    return a * (1 - a)\n\n\nclass SmoothHinge(GenericNeuralNet):\n\n    # Expects labels to be +1 or -1\n\n    def __init__(self, positive_sensitive_el,negative_sensitive_el,sensitive_feature_idx,input_dim, temp, weight_decay, use_bias, **kwargs):\n        self.sensitive_feature_idx = sensitive_feature_idx\n        self.weight_decay = weight_decay\n        self.input_dim = input_dim\n        self.temp = temp\n        self.use_bias = use_bias\n        self.positive_sensitive_el =positive_sensitive_el\n        self.negative_sensitive_el =negative_sensitive_el\n\n        super(SmoothHinge, self).__init__(**kwargs)\n\n        C = 1.0 / (self.num_train_examples * self.weight_decay)        \n        self.svm_model = svm.LinearSVC(\n            C=C,\n            loss='hinge',\n            tol=1e-6,\n            fit_intercept=self.use_bias,\n            random_state=24,\n            max_iter=5000)\n\n        C_minus_one = 1.0 / ((self.num_train_examples - 1) * self.weight_decay)\n        self.svm_model_minus_one = svm.LinearSVC(\n            C=C_minus_one,\n            loss='hinge',\n            tol=1e-6,\n            fit_intercept=self.use_bias,\n            random_state=24,\n            max_iter=5000)     \n\n        self.set_params_op = self.set_params()\n\n        assert self.num_classes == 2\n\n    def get_all_params(self):\n        all_params = []\n        for layer in ['softmax_linear']:\n            # for var_name in ['weights', 'biases']:\n            for var_name in ['weights']:\n                temp_tensor = tf.get_default_graph().get_tensor_by_name(\"%s/%s:0\" % (layer, var_name))            \n                all_params.append(temp_tensor)      \n        return all_params        \n        \n\n    def placeholder_inputs(self):\n        input_placeholder = tf.placeholder(\n            tf.float32, \n            shape=(None, self.input_dim),\n            name='input_placeholder')\n        labels_placeholder = tf.placeholder(\n            tf.int32,             \n            shape=(None),\n            name='labels_placeholder')\n        return input_placeholder, labels_placeholder\n\n\n    def inference(self, input):        \n        # Softmax_linear\n        with tf.variable_scope('softmax_linear'):\n\n            # We regularize the bias to keep it in line with sklearn's \n            # liblinear implementation\n            if self.use_bias: \n                weights = variable_with_weight_decay(\n                    'weights', \n                    [self.input_dim + 1],\n                    stddev=5.0 / math.sqrt(float(self.input_dim)),\n                    wd=self.weight_decay)            \n                # biases = variable(\n                #     'biases',\n                #     [1],\n                #     tf.constant_initializer(0.0))\n\n             \n                logits = tf.matmul(\n                tf.concat([input, tf.ones([tf.shape(input)[0], 1])], axis=1),\n                tf.reshape(weights, [-1, 1]))# + biases\n            \n            else: \n                weights = variable_with_weight_decay(\n                    'weights', \n                    [self.input_dim],\n                    stddev=5.0 / math.sqrt(float(self.input_dim)),\n                    wd=self.weight_decay)            \n\n                logits = tf.matmul(\n                    input,\n                    tf.reshape(weights, [-1, 1]))\n\n\n        self.weights = weights\n        return logits\n\n\n    def retrain(self, num_steps, feed_dict):\n        # self.sess.run(\n        #     self.update_learning_rate_op, \n        #     feed_dict={self.learning_rate_placeholder: 1 * self.initial_learning_rate})        \n\n        # for step in xrange(num_steps):   \n        #     self.sess.run(self.train_op, feed_dict=feed_dict)\n        if self.temp == 0:\n            self.train_with_svm(feed_dict, save_checkpoints=False, verbose=False)\n        else:\n            self.train_with_fmin(feed_dict, save_checkpoints=False, verbose=False)\n\n    def get_train_fmin_loss_fn(self, train_feed_dict):\n        def fmin_loss(W):\n            params_feed_dict = {}\n            params_feed_dict[self.W_placeholder] = W        \n            self.sess.run(self.set_params_op, feed_dict=params_feed_dict)\n            loss_val = self.sess.run(self.total_loss, feed_dict=train_feed_dict)        \n            return loss_val\n        return fmin_loss\n\n    def get_train_fmin_grad_fn(self, train_feed_dict):        \n        def fmin_grad(W):\n            params_feed_dict = {}\n            params_feed_dict[self.W_placeholder] = W        \n            self.sess.run(self.set_params_op, feed_dict=params_feed_dict)\n            grad_val = self.sess.run(self.grad_total_loss_op, feed_dict=train_feed_dict)[0]\n            return grad_val\n        return fmin_grad\n\n\n    def get_train_fmin_hvp_fn(self, train_feed_dict):\n        def fmin_hvp(W, v):            \n            params_feed_dict = {}\n            params_feed_dict[self.W_placeholder] = W        \n            self.sess.run(self.set_params_op, feed_dict=params_feed_dict)\n\n            feed_dict = self.update_feed_dict_with_v_placeholder(train_feed_dict, self.vec_to_list(v))\n            hessian_vector_val = self.sess.run(self.hessian_vector, feed_dict=feed_dict)[0]            \n            return hessian_vector_val\n        return fmin_hvp\n\n\n# ... 175 more lines",
+          "filepath": "Fairness_attack/influence/influence/smooth_hinge.py",
+          "start_line": 1,
+          "end_line": 375
+        },
+        {
+          "content": "from __future__ import division\nfrom __future__ import print_function\nfrom __future__ import absolute_import\nfrom __future__ import unicode_literals  \n\nimport abc\nimport sys\n\nimport IPython\n\nimport numpy as np\nimport pandas as pd\nfrom sklearn import linear_model, preprocessing, cluster\n\nimport scipy.linalg as slin\nimport scipy.sparse.linalg as sparselin\nimport scipy.sparse as sparse\nfrom scipy.optimize import fmin_ncg\n\nimport os.path\nimport time\nfrom six.moves import xrange  # pylint: disable=redefined-builtin\nimport tensorflow as tf\nfrom tensorflow.python.ops import array_ops\nfrom tensorflow.keras import backend as K\nfrom tensorflow.contrib.learn.python.learn.datasets import base\n\nfrom .hessians import hessian_vector_product\nfrom .dataset import DataSet\n\n\ndef variable(name, shape, initializer):\n    dtype = tf.float32\n    var = tf.get_variable(\n        name, \n        shape, \n        initializer=initializer, \n        dtype=dtype)\n    return var\n\ndef variable_with_weight_decay(name, shape, stddev, wd):\n    \"\"\"Helper to create an initialized Variable with weight decay.\n    Note that the Variable is initialized with a truncated normal distribution.\n    A weight decay is added only if one is specified.\n    Args:\n      name: name of the variable\n      shape: list of ints\n      stddev: standard deviation of a truncated Gaussian\n      wd: add L2Loss weight decay multiplied by this float. If None, weight\n          decay is not added for this Variable.\n    Returns:\n      Variable Tensor\n    \"\"\"\n    dtype = tf.float32\n    var = variable(\n        name, \n        shape, \n        initializer=tf.truncated_normal_initializer(\n            stddev=stddev, \n            dtype=dtype))\n \n    if wd is not None:\n      weight_decay = tf.multiply(tf.nn.l2_loss(var), wd, name='weight_loss')\n      tf.add_to_collection('losses', weight_decay)\n\n    return var\n\ndef normalize_vector(v):\n    \"\"\"\n    Takes in a vector in list form, concatenates it to form a single vector,\n    normalizes it to unit length, then returns it in list form together with its norm.\n    \"\"\"\n    norm_val = np.linalg.norm(np.concatenate(v))\n    norm_v = [a/norm_val for a in v]\n    return norm_v, norm_val\n\n\nclass GenericNeuralNet(object):\n    \"\"\"\n    Multi-class classification.\n    \"\"\"\n\n    def __init__(self, **kwargs):\n        np.random.seed(0)\n        tf.set_random_seed(0)\n        \n        self.batch_size = kwargs.pop('batch_size')\n        self.data_sets = kwargs.pop('data_sets')\n        self.train_dir = kwargs.pop('train_dir', 'output')\n        log_dir = kwargs.pop('log_dir', 'log')\n        self.model_name = kwargs.pop('model_name')\n        self.num_classes = kwargs.pop('num_classes')\n        self.initial_learning_rate = kwargs.pop('initial_learning_rate')        \n        self.decay_epochs = kwargs.pop('decay_epochs')\n        self.attack_method = kwargs.pop('method')\n        self.general_train_idx=kwargs.pop('general_train_idx')\n        self.sensitive_file=kwargs.pop('sensitive_file')\n\n        if 'keep_probs' in kwargs: self.keep_probs = kwargs.pop('keep_probs')\n        else: self.keep_probs = None\n        \n        if 'mini_batch' in kwargs: self.mini_batch = kwargs.pop('mini_batch')        \n        else: self.mini_batch = True\n        \n        if 'damping' in kwargs: self.damping = kwargs.pop('damping')\n        else: self.damping = 0.0\n        \n        if not os.path.exists(self.train_dir):\n            os.makedirs(self.train_dir)\n\n        # Initialize session\n        config = tf.ConfigProto()        \n        self.sess = tf.Session(config=config)\n        K.set_session(self.sess)\n                \n        # Setup input\n        self.input_placeholder, self.labels_placeholder = self.placeholder_inputs()\n        self.num_train_examples = self.data_sets.train.labels.shape[0]\n        self.num_test_examples = self.data_sets.test.labels.shape[0]\n    \n        # Setup inference and training\n        if self.keep_probs is not None:\n            self.keep_probs_placeholder = tf.placeholder(tf.float32, shape=(2))\n            self.logits = self.inference(self.input_placeholder, self.keep_probs_placeholder)\n        elif hasattr(self, 'inference_needs_labels'):            \n            self.logits = self.inference(self.input_placeholder, self.labels_placeholder)\n        else:\n            self.logits = self.inference(self.input_placeholder)\n        self.total_loss, self.loss_no_reg, self.indiv_loss_no_reg = self.loss(\n        self.logits, \n        self.labels_placeholder,self.input_placeholder)\n        self.global_step = tf.Variable(0, name='global_step', trainable=False)\n        self.learning_rate = tf.Variable(self.initial_learning_rate, name='learning_rate', trainable=False)\n        self.learning_rate_placeholder = tf.placeholder(tf.float32)\n        self.update_learning_rate_op = tf.assign(self.learning_rate, self.learning_rate_placeholder)\n        \n        self.train_op = self.get_train_op(self.total_loss, self.global_step, self.learning_rate)\n        self.train_sgd_op = self.get_train_sgd_op(self.total_loss, self.global_step, self.learning_rate)\n        self.accuracy_op = self.get_accuracy_op(self.logits, self.labels_placeholder)        \n        self.preds = self.predictions(self.logits)\n\n        # Setup misc\n        self.saver = tf.train.Saver()\n\n        # Setup gradients and Hessians\n        self.params = self.get_all_params()\n        self.grad_total_loss_op = tf.gradients(self.total_loss, self.params)\n        self.grad_loss_no_reg_op = tf.gradients(self.loss_no_reg, self.params)\n        self.v_placeholder = [tf.placeholder(tf.float32, shape=a.get_shape()) for a in self.params]\n        self.u_placeholder = [tf.placeholder(tf.float32, shape=a.get_shape()) for a in self.params]\n\n        self.hessian_vector = hessian_vector_product(self.total_loss, self.params, self.v_placeholder)\n\n        self.grad_loss_wrt_input_op = tf.gradients(self.total_loss, self.input_placeholder)        \n\n        # Because tf.gradients auto accumulates, we probably don't need the add_n (or even reduce_sum)        \n        self.influence_op = tf.add_n(\n            [tf.reduce_sum(tf.multiply(a, array_ops.stop_gradient(b))) for a, b in zip(self.grad_total_loss_op, self.v_placeholder)])\n\n        self.grad_influence_wrt_input_op = tf.gradients(self.influence_op, self.input_placeholder)\n    \n        self.checkpoint_file = os.path.join(self.train_dir, \"%s-checkpoint\" % self.model_name)\n\n        self.all_train_feed_dict = self.fill_feed_dict_with_all_ex(self.data_sets.train)\n        self.all_test_feed_dict = self.fill_feed_dict_with_all_ex(self.data_sets.test)\n\n        init = tf.global_variables_initializer()        \n        self.sess.run(init)\n\n        self.vec_to_list = self.get_vec_to_list_fn()\n\n        if(self.attack_method == \"IAF\"):\n            self.adversarial_loss, self.indiv_adversarial_loss = self.hard_adv_loss(self.logits, self.labels_placeholder,self.input_placeholder)\n        else:\n            self.adversarial_loss, self.indiv_adversarial_loss = self.adversarial_loss(self.logits, self.labels_placeholder,self.input_placeholder)\n        if self.adversarial_loss is not None:\n            self.grad_adversarial_loss_op = tf.gradients(self.adversarial_loss, self.params)\n\n    def get_fairness_measures(self,art_poisoned_predicts_test,art_poisoned_predicts_train):\n        DATA_FOLDER = './data'\n        dataset_path = os.path.join(DATA_FOLDER)\n        f = np.load(os.path.join(dataset_path, self.sensitive_file))\n        group_label = f['group_label']\n        X_test = self.data_sets.test.x\n        Y_test = self.data_sets.test.labels\n        X_train  = self.data_sets.train.x\n        Y_train = self.data_sets.train.labels\n\n        n_train = X_train.shape[0]\n        n_test = X_test.shape[0]\n\n\n        index_male_test = np.where(group_label[self.general_train_idx:] == 0)[0].astype(np.int32)\n        index_female_test = np.where(group_label[self.general_train_idx:] == 1)[0].astype(np.int32)\n        index_male_true_test = np.where(np.logical_and(group_label[self.general_train_idx:] == 0, Y_test==1))[0].astype(np.int32)\n        index_male_false_test = np.where(np.logical_and(group_label[self.general_train_idx:] == 0, Y_test==-1))[0].astype(np.int32)\n        index_female_true_test = np.where(np.logical_and(group_label[self.general_train_idx:] == 1, Y_test==1))[0].astype(np.int32)\n        index_female_false_test = np.where(np.logical_and(group_label[self.general_train_idx:] == 1, Y_test==-1))[0].astype(np.int32)\n\n\n# ... 715 more lines",
+          "filepath": "Fairness_attack/influence/influence/genericNeuralNet.py",
+          "start_line": 1,
+          "end_line": 915
+        },
+        {
+          "content": "from __future__ import division\nfrom __future__ import print_function\nfrom __future__ import absolute_import\nfrom __future__ import unicode_literals\n\nimport os\nimport json\nimport argparse\nimport time\n\nimport numpy as np\n\nimport scipy.sparse as sparse\nimport data_utils as data\nimport datasets\nimport upper_bounds\nimport defenses\nimport iterative_attack\nfrom upper_bounds import hinge_loss, hinge_grad, logistic_grad\nfrom influence.influence.smooth_hinge import SmoothHinge\nfrom influence.influence.dataset import DataSet\nfrom tensorflow.contrib.learn.python.learn.datasets import base\n\nimport tensorflow as tf\n\n\n\n\ndef get_projection_fn_for_dataset(dataset_name, X, Y, use_slab, use_LP, percentile):\n    if dataset_name in ['enron', 'imdb','german','compas','drug']:\n        projection_fn = data.get_projection_fn(\n            X, Y,\n            sphere=True,\n            slab=use_slab,\n            non_negative=True,\n            less_than_one=False,\n            use_lp_rounding=use_LP,\n            percentile=percentile)\n    elif dataset_name in ['mnist_17']:\n        projection_fn = data.get_projection_fn(\n            X, Y,\n            sphere=True,\n            slab=use_slab,\n            non_negative=True,\n            less_than_one=True,\n            use_lp_rounding=False,\n            percentile=percentile)\n    elif dataset_name in ['dogfish']:\n        projection_fn = data.get_projection_fn(\n            X, Y,\n            sphere=True,\n            slab=use_slab,\n            non_negative=False,\n            less_than_one=False,\n            use_lp_rounding=False,\n            percentile=percentile)\n    return projection_fn\n\nnp.random.seed(1)\n\nfit_intercept = True\ninitial_learning_rate = 0.001\nkeep_probs = None\ndecay_epochs = [1000, 10000]\nnum_classes = 2\nbatch_size = 100\ntemp = 0.001\nuse_copy = True\nuse_LP = True\n\nparser = argparse.ArgumentParser()\nparser.add_argument('--em_iter', default=1)\nparser.add_argument('--total_grad_iter', default=300)\nparser.add_argument('--use_slab', action='store_true')\nparser.add_argument('--dataset', default='german')\nparser.add_argument('--percentile', default=90)\nparser.add_argument('--epsilon', default=0.03)\nparser.add_argument('--step_size', default=0.1)\nparser.add_argument('--use_train', action=\"store_true\")\nparser.add_argument('--baseline', action=\"store_true\") # means no LP, no copy, and no smooth\nparser.add_argument('--baseline_smooth', action=\"store_true\") # means no LP, no copy\nparser.add_argument('--no_LP', action=\"store_true\")\nparser.add_argument('--timed', action=\"store_true\")\nparser.add_argument('--sensitive_feature_idx', default=36)\nparser.add_argument('--method', default=\"IAF\")\nparser.add_argument('--sensitive_attr_filename',default='german_group_label.npz')\nargs = parser.parse_args()\n\ndataset_name = args.dataset\nuse_slab = args.use_slab\nepsilon = float(args.epsilon)\nstep_size = float(args.step_size)\npercentile = int(np.round(float(args.percentile)))\nmax_em_iter = int(np.round(float(args.em_iter)))\ntotal_grad_iter = int(np.round(float(args.total_grad_iter)))\nuse_train = args.use_train\nbaseline = args.baseline\nbaseline_smooth = args.baseline_smooth\nno_LP = args.no_LP\ntimed = args.timed\nattack_method = args.method\nsensitive_idx = int(args.sensitive_feature_idx)\nsensitive_file = args.sensitive_attr_filename\n\noutput_root = os.path.join(datasets.OUTPUT_FOLDER, dataset_name, 'influence_data')\ndatasets.safe_makedirs(output_root)\n\nif(attack_method == \"IAF\"):\n    loss_type ='adversarial_loss'\nelse:\n    loss_type = 'normal_loss'\n\nprint('epsilon: %s' % epsilon)\nprint('use_slab: %s' % use_slab)\n\nif dataset_name == 'enron':\n    weight_decay = 0.09\nelif dataset_name == 'mnist_17':\n    weight_decay = 0.01\nelif dataset_name == 'dogfish':\n    weight_decay = 1.1\nelif dataset_name == 'german':\n    weight_decay = 0.09\nelif dataset_name == 'compas':\n    weight_decay = 0.09\nelif dataset_name == 'drug':\n    weight_decay = 0.09\n\nif baseline:\n    temp = 0\n    assert dataset_name == 'german'\n    assert not baseline_smooth\n    assert not use_train\n    use_copy = False\n    use_LP = False\n    percentile = 80\n\nif baseline_smooth:\n    assert dataset_name == 'german'\n    assert not baseline\n    assert not use_train\n    use_copy = False\n    use_LP = False\n    percentile = 80\n\nif no_LP:\n    assert dataset_name == 'german'\n    use_LP = False\n    percentile = 80\n\nmodel_name = 'smooth_hinge_%s_sphere-True_slab-%s_start-copy_lflip-True_step-%s_t-%s_eps-%s_wd-%s_rs-1' % (\n                dataset_name, use_slab,\n                step_size, temp, epsilon, weight_decay)\nif percentile != 90:\n    model_name = model_name + '_percentile-%s' % percentile\nmodel_name += '_em-%s' % max_em_iter\nif baseline:\n    model_name = model_name + '_baseline'\nif baseline_smooth:\n    model_name = model_name + '_baseline-smooth'\nif no_LP:\n    model_name = model_name + '_no-LP'\nif timed:\n    model_name = model_name + '_timed'\n\nif max_em_iter == 0:\n    num_grad_iter_per_em = total_grad_iter\nelse:\n    assert total_grad_iter % max_em_iter == 0\n    num_grad_iter_per_em = int(np.round(total_grad_iter / max_em_iter))\n\nX_train, Y_train, X_test, Y_test = datasets.load_dataset(dataset_name)\n\ngeneral_train_idx = X_train.shape[0]\nunique_sensitives = np.sort(np.unique(X_train[:,sensitive_idx]))\npositive_sensitive_el = np.float32(unique_sensitives[1])\nnegative_sensitive_el = np.float32(unique_sensitives[0])\n\nif sparse.issparse(X_train):\n    X_train = X_train.toarray()\nif sparse.issparse(X_test):\n    X_test = X_test.toarray()\n\nif use_train:\n    X_test = X_train\n    Y_test = Y_train\n\nclass_map, centroids, centroid_vec, sphere_radii, slab_radii = data.get_data_params(\n    X_train, Y_train, percentile=percentile)\n\n\ntrain2 = DataSet(X_train, Y_train)\nvalidation2 = None\ntest2 = DataSet(X_test, Y_test)\ndata_sets2 = base.Datasets(train=train2, validation=validation2, test=test2)\nmodel2 = SmoothHinge(\n    positive_sensitive_el = positive_sensitive_el,\n    negative_sensitive_el = negative_sensitive_el,\n    sensitive_feature_idx = sensitive_idx,\n    input_dim=X_train.shape[1],\n# ... 122 more lines",
+          "filepath": "Fairness_attack/run_gradient_em_attack.py",
+          "start_line": 1,
+          "end_line": 322
+        }
+      ],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "Fairness_attack/iterative_attack.py",
+          "anchor_symbol": "",
+          "confidence": "medium",
+          "reason": "Implements the iterative poisoning loop that maximizes the attacker objective (classification loss plus the lambda-weighted fairness/covariance term) via gradient steps on the poisoned points."
+        },
+        {
+          "filepath": "Fairness_attack/influence/influence/smooth_hinge.py",
+          "anchor_symbol": "",
+          "confidence": "medium",
+          "reason": "Defines the smooth-hinge classification loss used by the model, the term to which the fairness regularizer weighted by lambda is added."
+        },
+        {
+          "filepath": "Fairness_attack/influence/influence/genericNeuralNet.py",
+          "anchor_symbol": "",
+          "confidence": "low",
+          "reason": "Holds the total loss / gradient and influence computations where an extra lambda-weighted fairness term would be combined with the classification loss."
+        },
+        {
+          "filepath": "Fairness_attack/run_gradient_em_attack.py",
+          "anchor_symbol": "",
+          "confidence": "low",
+          "reason": "Driver script that selects the attack method and passes the lambda trade-off parameter into the attack."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 51.191,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 13,
+      "minimal_view_chars": 1598,
+      "minimal_view_est_tokens": 399,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1435,
+        "cache_creation_input_tokens": 3041,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 51.167,
+      "planner_resolve_duration_s": 0.002,
+      "num_snippets": 4,
+      "num_planner_candidates": 4,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 51.19103704101872
+  },
+  {
+    "paper_id": "faircal_fairness_calibration_for_face_verification",
+    "annotation_id": "df0950bd",
+    "claim_text": "As is standard for face recognition models, we pre-processed the images by cropping them using a Multi-Task Convolution Neural Network (MTCNN) algorithm. If the algorithm failed to identify a face, the pair was removed from the analysis.",
+    "section_ref": "5 Experimental Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes a data preprocessing step: face detection/cropping with MTCNN and dropping pairs where detection fails. This is a concrete computation that would live in a dataset/preprocessing script. The repository map contains only approach/calibration files (approaches*.py, calibration_methods.py, utils.py) and a main.py script whose imports are pandas/numpy/torch and the approaches modules \u2014 no facenet-pytorch/MTCNN import, no dataset or preprocessing module, and no listed symbol performing face detection or embedding extraction. The repo appears to operate on precomputed embeddings/pair lists. Nothing in the map genuinely implements MTCNN cropping or the removal of undetected pairs, so I do not return a loosely related file.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 6.404,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 8,
+      "minimal_view_chars": 1072,
+      "minimal_view_est_tokens": 268,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 412,
+        "cache_creation_input_tokens": 2887,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 6.384,
+      "planner_resolve_duration_s": 0.0,
+      "num_snippets": 0,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0,
+      "skipped": true
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 6.404233792010928
+  },
+  {
+    "paper_id": "faircal_fairness_calibration_for_face_verification",
+    "annotation_id": "6b27a17f",
+    "claim_text": "We used three distinct pretrained models: two Inception Resnet models obtained from Esler 2021 (MIT License), one trained on the VGGFace2 dataset and another on the CASIA-Webface dataset, and an ArcFace model obtained from Sharma 2021 (Apache 2.0 license) and trained on the refined version of MS-Celeb-1M.",
+    "section_ref": "5 Experimental Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes which pretrained face-embedding models were used (FaceNet/Inception-Resnet trained on VGGFace2 and CASIA-WebFace, and an ArcFace model). This is a setup/configuration detail rather than an algorithm. The repository map contains no model definition, embedding extraction, or checkpoint-loading file: approaches*.py implement the calibration/fairness methods, calibration_methods.py the calibrators, utils.py metric helpers. main.py is the only script-level entry point and would be where the feature-extractor choice ('facenet', 'facenet-webface', 'arcface') is selected as a configuration option, but no symbols are listed and none of its imports (pandas, numpy, torch, approaches...) load or define the Inception-Resnet or ArcFace networks. There is therefore no genuine implementation of obtaining/using these pretrained models in this repository; embeddings appear to be precomputed elsewhere.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 16.076,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 8,
+      "minimal_view_chars": 1072,
+      "minimal_view_est_tokens": 268,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1022,
+        "cache_creation_input_tokens": 2928,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 16.06,
+      "planner_resolve_duration_s": 0.0,
+      "num_snippets": 0,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0,
+      "skipped": true
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 16.076406041014707
+  },
+  {
+    "paper_id": "decaf_generating_fair_synthetic_data_using_causally_aware_generative_networks",
+    "annotation_id": "a7f2da22",
+    "claim_text": "We use the Credit Approval dataset from [40], with graph G as discovered by the causal discovery algorithm FGES [41] using Tetrad [42]. We inject direct bias by decreasing the probability that a sample will have their credit approved based on the chosen A. The credit_approval for this population was synthetically denied (set to 0) with some bias probability \u03b2.",
+    "section_ref": "6.2 Debiasing Credit Approval (synthetic bias injection)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes an experiment-specific data preparation step: loading the Credit Approval dataset, using an FGES-discovered DAG, and injecting synthetic bias by flipping credit_approval labels with probability \\u03b2. The repository map contains only the core package: DECAF.py (the GAN model), data.py (a generic dataset/DataModule wrapper), logger.py, __init__.py, setup.py, and version.py. There is no experiment script, no credit approval data loading, no bias-injection function, and no FGES/Tetrad-derived DAG definition. data.py is only a generic PyTorch Lightning DataModule wrapper, not the Credit Approval bias-injection experiment. Reporting a match there would be inventing one.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 13.646,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 9,
+      "minimal_view_chars": 656,
+      "minimal_view_est_tokens": 164,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 271,
+        "cache_creation_input_tokens": 2560,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 13.618,
+      "planner_resolve_duration_s": 0.0,
+      "num_snippets": 0,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0,
+      "skipped": true
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 13.646180125011597
+  },
+  {
+    "paper_id": "decaf_generating_fair_synthetic_data_using_causally_aware_generative_networks",
+    "annotation_id": "d78b19fd",
+    "claim_text": "We train an MLP using default scikit-learn hyperparameters on the generated dataset to use as our downstream classifier.",
+    "section_ref": "6 Experiments (downstream classifier)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The repository only contains the DECAF generator model (DECAF.py), a data module (data.py), a logger, and setup. There is no experiment/evaluation script, no sklearn import anywhere, and no symbol that trains a downstream MLP classifier on generated data. The described content (training an MLP with default sklearn hyperparameters as downstream classifier) is a concrete evaluation step but has no corresponding code in this map.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 4.631,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 9,
+      "minimal_view_chars": 656,
+      "minimal_view_est_tokens": 164,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 166,
+        "cache_creation_input_tokens": 2472,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 4.606,
+      "planner_resolve_duration_s": 0.0,
+      "num_snippets": 0,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0,
+      "skipped": true
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 4.630857333977474
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "599aacb6",
+    "claim_text": "Finally, contact the multi-head and get the final patch-wise representation Attn_N, which is: Attn_N = Concat(Attn_N1, \u22ef, Attn_Nh) W_N^O (3) where W_N^O \u2208 R^{d_model \u00d7 d_model} is a learnable parameter matrix.",
+    "section_ref": "3.2.1 Dual Attention (Eq. 3)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes the multi-head concatenation and output projection of the dual attention module \\u2014 a concrete architectural computation. In this repo the model files are model/DCdetector.py (assembles the encoder), model/attn.py (attention mechanism), model/embed.py and model/RevIN.py. The multi-head concat + learnable output projection W^O belongs to the attention layer implementation, i.e. model/attn.py (the DAC attention/AttentionLayer that reshapes heads and applies the out projection). model/DCdetector.py is a plausible alternative since it wires the encoder/attention layers together. The repository map lists no class or function symbols for these files, so anchor_symbol is left empty per the anchor rules.",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\nimport numpy as np\nimport math\nfrom math import sqrt\nimport os\nfrom einops import rearrange, reduce, repeat\n\n\nclass DAC_structure(nn.Module):\n    def __init__(self, win_size, patch_size, channel, mask_flag=True, scale=None, attention_dropout=0.05, output_attention=False):\n        super(DAC_structure, self).__init__()\n        self.scale = scale\n        self.mask_flag = mask_flag\n        self.output_attention = output_attention\n        self.dropout = nn.Dropout(attention_dropout)\n        self.window_size = win_size\n        self.patch_size = patch_size\n        self.channel = channel\n\n    def forward(self, queries_patch_size, queries_patch_num, keys_patch_size, keys_patch_num, values, patch_index, attn_mask):\n                                                 \n        # Patch-wise Representation\n        B, L, H, E = queries_patch_size.shape #batch_size*channel, patch_num, n_head, d_model/n_head\n        scale_patch_size = self.scale or 1. / sqrt(E)\n        scores_patch_size = torch.einsum(\"blhe,bshe->bhls\", queries_patch_size, keys_patch_size) #batch*ch, nheads, p_num, p_num   \n        attn_patch_size = scale_patch_size * scores_patch_size\n        series_patch_size = self.dropout(torch.softmax(attn_patch_size, dim=-1)) # B*D_model H N N\n        \n        # In-patch Representation\n        B, L, H, E = queries_patch_num.shape #batch_size*channel, patch_size, n_head, d_model/n_head\n        scale_patch_num = self.scale or 1. / sqrt(E)\n        scores_patch_num = torch.einsum(\"blhe,bshe->bhls\", queries_patch_num, keys_patch_num) #batch*ch, nheads, p_size, p_size \n        attn_patch_num = scale_patch_num * scores_patch_num\n        series_patch_num = self.dropout(torch.softmax(attn_patch_num, dim=-1)) # B*D_model H S S \n\n        # Upsampling\n        series_patch_size = repeat(series_patch_size, 'b l m n -> b l (m repeat_m) (n repeat_n)', repeat_m=self.patch_size[patch_index], repeat_n=self.patch_size[patch_index])    \n        series_patch_num = series_patch_num.repeat(1,1,self.window_size//self.patch_size[patch_index],self.window_size//self.patch_size[patch_index]) \n        series_patch_size = reduce(series_patch_size, '(b reduce_b) l m n-> b l m n', 'mean', reduce_b=self.channel)\n        series_patch_num = reduce(series_patch_num, '(b reduce_b) l m n-> b l m n', 'mean', reduce_b=self.channel)\n\n\n        if self.output_attention:\n            return series_patch_size, series_patch_num\n        else:\n            return (None)\n                                                  \n\n\nclass AttentionLayer(nn.Module):\n    def __init__(self, attention, d_model, patch_size, channel, n_heads, win_size, d_keys=None, d_values=None):\n        super(AttentionLayer, self).__init__()\n\n        d_keys = d_keys or (d_model // n_heads)\n        d_values = d_values or (d_model // n_heads)\n        self.norm = nn.LayerNorm(d_model)\n        self.inner_attention = attention\n        self.patch_size = patch_size\n        self.channel = channel\n        self.window_size = win_size\n        self.n_heads = n_heads \n        \n        self.patch_query_projection = nn.Linear(d_model, d_keys * n_heads)\n        self.patch_key_projection = nn.Linear(d_model, d_keys * n_heads)\n        self.out_projection = nn.Linear(d_values * n_heads, d_model)      \n        self.value_projection = nn.Linear(d_model, d_values * n_heads)\n\n    def forward(self, x_patch_size, x_patch_num, x_ori, patch_index, attn_mask):\n        \n        # patch_size\n        B, L, M = x_patch_size.shape\n        H = self.n_heads\n        queries_patch_size, keys_patch_size = x_patch_size, x_patch_size\n        queries_patch_size = self.patch_query_projection(queries_patch_size).view(B, L, H, -1) \n        keys_patch_size = self.patch_key_projection(keys_patch_size).view(B, L, H, -1) \n\n        # patch_num\n        B, L, M = x_patch_num.shape\n        queries_patch_num, keys_patch_num = x_patch_num, x_patch_num\n        queries_patch_num = self.patch_query_projection(queries_patch_num).view(B, L, H, -1) \n        keys_patch_num = self.patch_key_projection(keys_patch_num).view(B, L, H, -1)\n        \n        # x_ori\n        B, L, _ = x_ori.shape\n        values = self.value_projection(x_ori).view(B, L, H, -1)\n        \n        series, prior = self.inner_attention(\n            queries_patch_size, queries_patch_num,\n            keys_patch_size, keys_patch_num,\n            values, patch_index,\n            attn_mask\n        )\n        \n        return series, prior",
+          "filepath": "model/attn.py",
+          "start_line": 1,
+          "end_line": 96
+        },
+        {
+          "content": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\nfrom einops import rearrange\nfrom .attn import DAC_structure, AttentionLayer\nfrom .embed import DataEmbedding, TokenEmbedding\nfrom .RevIN import RevIN\nfrom tkinter import _flatten\n\n\nclass Encoder(nn.Module):\n    def __init__(self, attn_layers, norm_layer=None):\n        super(Encoder, self).__init__()\n        self.attn_layers = nn.ModuleList(attn_layers)\n        self.norm = norm_layer\n\n    def forward(self, x_patch_size, x_patch_num, x_ori, patch_index, attn_mask=None):\n        series_list = []\n        prior_list = []\n        for attn_layer in self.attn_layers:\n            series, prior = attn_layer(x_patch_size, x_patch_num, x_ori, patch_index, attn_mask=attn_mask)\n            series_list.append(series)\n            prior_list.append(prior)\n        return series_list, prior_list\n\n\n\nclass DCdetector(nn.Module):\n    def __init__(self, win_size, enc_in, c_out, n_heads=1, d_model=256, e_layers=3, patch_size=[3,5,7], channel=55, d_ff=512, dropout=0.0, activation='gelu', output_attention=True):\n        super(DCdetector, self).__init__()\n        self.output_attention = output_attention\n        self.patch_size = patch_size\n        self.channel = channel\n        self.win_size = win_size\n        \n        # Patching List  \n        self.embedding_patch_size = nn.ModuleList()\n        self.embedding_patch_num = nn.ModuleList()\n        for i, patchsize in enumerate(self.patch_size):\n            self.embedding_patch_size.append(DataEmbedding(patchsize, d_model, dropout))\n            self.embedding_patch_num.append(DataEmbedding(self.win_size//patchsize, d_model, dropout))\n\n        self.embedding_window_size = DataEmbedding(enc_in, d_model, dropout)\n         \n        # Dual Attention Encoder\n        self.encoder = Encoder(\n            [\n                AttentionLayer(\n                    DAC_structure(win_size, patch_size, channel, False, attention_dropout=dropout, output_attention=output_attention),\n                    d_model, patch_size, channel, n_heads, win_size)for l in range(e_layers)\n            ],\n            norm_layer=torch.nn.LayerNorm(d_model)\n        )\n\n        self.projection = nn.Linear(d_model, c_out, bias=True)\n\n\n    def forward(self, x):\n        B, L, M = x.shape #Batch win_size channel\n        series_patch_mean = []\n        prior_patch_mean = []\n        revin_layer = RevIN(num_features=M)\n\n        # Instance Normalization Operation\n        x = revin_layer(x, 'norm')\n        x_ori = self.embedding_window_size(x)\n        \n        # Mutil-scale Patching Operation \n        for patch_index, patchsize in enumerate(self.patch_size):\n            x_patch_size, x_patch_num = x, x\n            x_patch_size = rearrange(x_patch_size, 'b l m -> b m l') #Batch channel win_size\n            x_patch_num = rearrange(x_patch_num, 'b l m -> b m l') #Batch channel win_size\n            \n            x_patch_size = rearrange(x_patch_size, 'b m (n p) -> (b m) n p', p = patchsize) \n            x_patch_size = self.embedding_patch_size[patch_index](x_patch_size)\n            x_patch_num = rearrange(x_patch_num, 'b m (p n) -> (b m) p n', p = patchsize) \n            x_patch_num = self.embedding_patch_num[patch_index](x_patch_num)\n            \n            series, prior = self.encoder(x_patch_size, x_patch_num, x_ori, patch_index)\n            series_patch_mean.append(series), prior_patch_mean.append(prior)\n\n        series_patch_mean = list(_flatten(series_patch_mean))\n        prior_patch_mean = list(_flatten(prior_patch_mean))\n            \n        if self.output_attention:\n            return series_patch_mean, prior_patch_mean\n        else:\n            return None\n        \n",
+          "filepath": "model/DCdetector.py",
+          "start_line": 1,
+          "end_line": 90
+        }
+      ],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "model/attn.py",
+          "anchor_symbol": "",
+          "confidence": "medium",
+          "reason": "The dual attention module file; the multi-head attention layer here concatenates per-head outputs and applies the learnable output projection W^O described in Eq. 3."
+        },
+        {
+          "filepath": "model/DCdetector.py",
+          "anchor_symbol": "",
+          "confidence": "low",
+          "reason": "Assembles the encoder that instantiates the dual attention layers producing the patch-wise representation Attn_N."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 27.47,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 32,
+      "minimal_view_chars": 3955,
+      "minimal_view_est_tokens": 988,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 686,
+        "cache_creation_input_tokens": 4185,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 27.451,
+      "planner_resolve_duration_s": 0.001,
+      "num_snippets": 2,
+      "num_planner_candidates": 2,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 27.470481750002364
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "aa8405d7",
+    "claim_text": "Finally, contact the multi-head and get the final in-patch representation Attn_P, which is: Attn_P = Concat(Attn_P1, \u22ef, Attn_Ph) W_P^O (6) where W_P^O \u2208 R^{d_model \u00d7 d_model} is a learnable parameter matrix.",
+    "section_ref": "3.2.1 Dual Attention (Eq. 6)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "Eq. 6 describes the multi-head concatenation and output projection of the in-patch attention branch \\u2014 a concrete architectural computation. The model role files are model/attn.py (attention implementation, imports einops for head reshaping) and model/DCdetector.py (assembles the dual-branch encoder). The concat-of-heads followed by a learnable output projection W^O is the standard AttentionLayer/out_projection logic, which belongs in model/attn.py. The map lists no class or function symbols for these files, so per the anchor rules I give the filepath with an empty anchor symbol. Metrics, dataset and solver files are irrelevant to this architectural equation.",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\nimport numpy as np\nimport math\nfrom math import sqrt\nimport os\nfrom einops import rearrange, reduce, repeat\n\n\nclass DAC_structure(nn.Module):\n    def __init__(self, win_size, patch_size, channel, mask_flag=True, scale=None, attention_dropout=0.05, output_attention=False):\n        super(DAC_structure, self).__init__()\n        self.scale = scale\n        self.mask_flag = mask_flag\n        self.output_attention = output_attention\n        self.dropout = nn.Dropout(attention_dropout)\n        self.window_size = win_size\n        self.patch_size = patch_size\n        self.channel = channel\n\n    def forward(self, queries_patch_size, queries_patch_num, keys_patch_size, keys_patch_num, values, patch_index, attn_mask):\n                                                 \n        # Patch-wise Representation\n        B, L, H, E = queries_patch_size.shape #batch_size*channel, patch_num, n_head, d_model/n_head\n        scale_patch_size = self.scale or 1. / sqrt(E)\n        scores_patch_size = torch.einsum(\"blhe,bshe->bhls\", queries_patch_size, keys_patch_size) #batch*ch, nheads, p_num, p_num   \n        attn_patch_size = scale_patch_size * scores_patch_size\n        series_patch_size = self.dropout(torch.softmax(attn_patch_size, dim=-1)) # B*D_model H N N\n        \n        # In-patch Representation\n        B, L, H, E = queries_patch_num.shape #batch_size*channel, patch_size, n_head, d_model/n_head\n        scale_patch_num = self.scale or 1. / sqrt(E)\n        scores_patch_num = torch.einsum(\"blhe,bshe->bhls\", queries_patch_num, keys_patch_num) #batch*ch, nheads, p_size, p_size \n        attn_patch_num = scale_patch_num * scores_patch_num\n        series_patch_num = self.dropout(torch.softmax(attn_patch_num, dim=-1)) # B*D_model H S S \n\n        # Upsampling\n        series_patch_size = repeat(series_patch_size, 'b l m n -> b l (m repeat_m) (n repeat_n)', repeat_m=self.patch_size[patch_index], repeat_n=self.patch_size[patch_index])    \n        series_patch_num = series_patch_num.repeat(1,1,self.window_size//self.patch_size[patch_index],self.window_size//self.patch_size[patch_index]) \n        series_patch_size = reduce(series_patch_size, '(b reduce_b) l m n-> b l m n', 'mean', reduce_b=self.channel)\n        series_patch_num = reduce(series_patch_num, '(b reduce_b) l m n-> b l m n', 'mean', reduce_b=self.channel)\n\n\n        if self.output_attention:\n            return series_patch_size, series_patch_num\n        else:\n            return (None)\n                                                  \n\n\nclass AttentionLayer(nn.Module):\n    def __init__(self, attention, d_model, patch_size, channel, n_heads, win_size, d_keys=None, d_values=None):\n        super(AttentionLayer, self).__init__()\n\n        d_keys = d_keys or (d_model // n_heads)\n        d_values = d_values or (d_model // n_heads)\n        self.norm = nn.LayerNorm(d_model)\n        self.inner_attention = attention\n        self.patch_size = patch_size\n        self.channel = channel\n        self.window_size = win_size\n        self.n_heads = n_heads \n        \n        self.patch_query_projection = nn.Linear(d_model, d_keys * n_heads)\n        self.patch_key_projection = nn.Linear(d_model, d_keys * n_heads)\n        self.out_projection = nn.Linear(d_values * n_heads, d_model)      \n        self.value_projection = nn.Linear(d_model, d_values * n_heads)\n\n    def forward(self, x_patch_size, x_patch_num, x_ori, patch_index, attn_mask):\n        \n        # patch_size\n        B, L, M = x_patch_size.shape\n        H = self.n_heads\n        queries_patch_size, keys_patch_size = x_patch_size, x_patch_size\n        queries_patch_size = self.patch_query_projection(queries_patch_size).view(B, L, H, -1) \n        keys_patch_size = self.patch_key_projection(keys_patch_size).view(B, L, H, -1) \n\n        # patch_num\n        B, L, M = x_patch_num.shape\n        queries_patch_num, keys_patch_num = x_patch_num, x_patch_num\n        queries_patch_num = self.patch_query_projection(queries_patch_num).view(B, L, H, -1) \n        keys_patch_num = self.patch_key_projection(keys_patch_num).view(B, L, H, -1)\n        \n        # x_ori\n        B, L, _ = x_ori.shape\n        values = self.value_projection(x_ori).view(B, L, H, -1)\n        \n        series, prior = self.inner_attention(\n            queries_patch_size, queries_patch_num,\n            keys_patch_size, keys_patch_num,\n            values, patch_index,\n            attn_mask\n        )\n        \n        return series, prior",
+          "filepath": "model/attn.py",
+          "start_line": 1,
+          "end_line": 96
+        },
+        {
+          "content": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\nfrom einops import rearrange\nfrom .attn import DAC_structure, AttentionLayer\nfrom .embed import DataEmbedding, TokenEmbedding\nfrom .RevIN import RevIN\nfrom tkinter import _flatten\n\n\nclass Encoder(nn.Module):\n    def __init__(self, attn_layers, norm_layer=None):\n        super(Encoder, self).__init__()\n        self.attn_layers = nn.ModuleList(attn_layers)\n        self.norm = norm_layer\n\n    def forward(self, x_patch_size, x_patch_num, x_ori, patch_index, attn_mask=None):\n        series_list = []\n        prior_list = []\n        for attn_layer in self.attn_layers:\n            series, prior = attn_layer(x_patch_size, x_patch_num, x_ori, patch_index, attn_mask=attn_mask)\n            series_list.append(series)\n            prior_list.append(prior)\n        return series_list, prior_list\n\n\n\nclass DCdetector(nn.Module):\n    def __init__(self, win_size, enc_in, c_out, n_heads=1, d_model=256, e_layers=3, patch_size=[3,5,7], channel=55, d_ff=512, dropout=0.0, activation='gelu', output_attention=True):\n        super(DCdetector, self).__init__()\n        self.output_attention = output_attention\n        self.patch_size = patch_size\n        self.channel = channel\n        self.win_size = win_size\n        \n        # Patching List  \n        self.embedding_patch_size = nn.ModuleList()\n        self.embedding_patch_num = nn.ModuleList()\n        for i, patchsize in enumerate(self.patch_size):\n            self.embedding_patch_size.append(DataEmbedding(patchsize, d_model, dropout))\n            self.embedding_patch_num.append(DataEmbedding(self.win_size//patchsize, d_model, dropout))\n\n        self.embedding_window_size = DataEmbedding(enc_in, d_model, dropout)\n         \n        # Dual Attention Encoder\n        self.encoder = Encoder(\n            [\n                AttentionLayer(\n                    DAC_structure(win_size, patch_size, channel, False, attention_dropout=dropout, output_attention=output_attention),\n                    d_model, patch_size, channel, n_heads, win_size)for l in range(e_layers)\n            ],\n            norm_layer=torch.nn.LayerNorm(d_model)\n        )\n\n        self.projection = nn.Linear(d_model, c_out, bias=True)\n\n\n    def forward(self, x):\n        B, L, M = x.shape #Batch win_size channel\n        series_patch_mean = []\n        prior_patch_mean = []\n        revin_layer = RevIN(num_features=M)\n\n        # Instance Normalization Operation\n        x = revin_layer(x, 'norm')\n        x_ori = self.embedding_window_size(x)\n        \n        # Mutil-scale Patching Operation \n        for patch_index, patchsize in enumerate(self.patch_size):\n            x_patch_size, x_patch_num = x, x\n            x_patch_size = rearrange(x_patch_size, 'b l m -> b m l') #Batch channel win_size\n            x_patch_num = rearrange(x_patch_num, 'b l m -> b m l') #Batch channel win_size\n            \n            x_patch_size = rearrange(x_patch_size, 'b m (n p) -> (b m) n p', p = patchsize) \n            x_patch_size = self.embedding_patch_size[patch_index](x_patch_size)\n            x_patch_num = rearrange(x_patch_num, 'b m (p n) -> (b m) p n', p = patchsize) \n            x_patch_num = self.embedding_patch_num[patch_index](x_patch_num)\n            \n            series, prior = self.encoder(x_patch_size, x_patch_num, x_ori, patch_index)\n            series_patch_mean.append(series), prior_patch_mean.append(prior)\n\n        series_patch_mean = list(_flatten(series_patch_mean))\n        prior_patch_mean = list(_flatten(prior_patch_mean))\n            \n        if self.output_attention:\n            return series_patch_mean, prior_patch_mean\n        else:\n            return None\n        \n",
+          "filepath": "model/DCdetector.py",
+          "start_line": 1,
+          "end_line": 90
+        }
+      ],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "model/attn.py",
+          "anchor_symbol": "",
+          "confidence": "medium",
+          "reason": "Attention module of the model (uses einops for head reshaping); implements the multi-head attention including concatenation of heads and the learnable output projection W^O described in Eq. 6."
+        },
+        {
+          "filepath": "model/DCdetector.py",
+          "anchor_symbol": "",
+          "confidence": "low",
+          "reason": "Assembles the dual-attention (in-patch / patch-wise) encoder branches and applies the attention layers whose outputs are projected as in Eq. 6."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 27.332,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 32,
+      "minimal_view_chars": 3955,
+      "minimal_view_est_tokens": 988,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 708,
+        "cache_creation_input_tokens": 4184,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 27.313,
+      "planner_resolve_duration_s": 0.001,
+      "num_snippets": 2,
+      "num_planner_candidates": 2,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 27.33281083300244
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "4e71e8ab",
+    "claim_text": "We compare our model with the 26 baselines for comprehensive evaluations, including the reconstruction-based model: AutoEncoder, LSTM-VAE, OmniAnomaly, BeatGAN, InterFusion, Anomaly Transformer; the autoregression-based models: VAR, Autoregression, LSTM-RNN, LSTM, CL-MPPCA; the density-estimation models: LOF, MPPCACD, DAGMM; the clustering-based methods: Deep-SVDD, THOC, ITAD; the classic methods: OCSVM, OCSVM-based subsequence clustering (OCSVM*), IForest, IForest-based subsequence clustering (IForest*), Gradient boosting regression (GBRT); the change point detection and time series segmentation methods: BOCPD, U-Time, TS-CP2.",
+    "section_ref": "4 Experiments (Baselines)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content is a list of 26 baseline models used for comparison (AutoEncoder, LSTM-VAE, OmniAnomaly, Anomaly Transformer, LOF, DAGMM, OCSVM, IForest, etc.). The repository map contains only the DCdetector model itself (model/DCdetector.py, attn.py, embed.py, RevIN.py), its trainer (solver.py), data loading, and an extensive metrics/evaluation suite. There is no baselines directory or any file implementing competing anomaly detection methods. The metrics/vus/models/distance.py and feature.py files are part of the VUS evaluation toolkit (distance measures and feature mappings for scoring), not implementations of the listed baselines, so matching them would be a false positive. Baseline numbers in the paper were taken from prior literature/external repos; no baseline code is released here.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 4.917,
+      "num_errors": 0,
+      "planner": true,
+      "api": "anthropic",
+      "model": "claude-opus-5",
+      "repo_map_files": 32,
+      "minimal_view_chars": 3955,
+      "minimal_view_est_tokens": 988,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 315,
+        "cache_creation_input_tokens": 4357,
+        "cache_read_input_tokens": 0
+      },
+      "planner_generate_duration_s": 4.901,
+      "planner_resolve_duration_s": 0.0,
+      "num_snippets": 0,
+      "num_unresolved_files": 0,
+      "num_unresolved_anchors": 0,
+      "skipped": true
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 4.917403917002957
+  }
+]

@@ -1,0 +1,1094 @@
+[
+  {
+    "paper_id": "t2i_adapter_learning_adapters_to_dig_out_more_controllable_ability_for_text_to_image_diffusion_models",
+    "annotation_id": "cb178e91",
+    "claim_text": "In our experiment, we also find that introducing time embedding into the adapter is helpful for enhancing the guidance ability. However, this design requires the adapter participating in each iteration, violating our motivation of simple and small. Therefore, we hope to rectify this weakness by suitable training strategies.",
+    "section_ref": "3.4 Model Optimization",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This passage reports an experimental time-embedding design that the authors reject because it forces the adapter to run at every diffusion iteration; it does not specify a retained algorithm or training strategy. The repository map contains an adapter model file and a training script, but it exposes no named symbol evidencing this discarded time-embedding adapter design or its proposed corrective training strategy. Therefore, a genuine implementation cannot be localized from the map.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 5.726,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 20,
+      "minimal_view_chars": 2266,
+      "minimal_view_est_tokens": 566,
+      "usage": {
+        "input_tokens": 341,
+        "output_tokens": 213,
+        "cache_read_input_tokens": 1697,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 5.0
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 5.72591458298848
+  },
+  {
+    "paper_id": "t2i_adapter_learning_adapters_to_dig_out_more_controllable_ability_for_text_to_image_diffusion_models",
+    "annotation_id": "b48851fa",
+    "claim_text": "To strengthen the training of adapter, non-uniform sampling is adopted to increase the probability of t falling in the early sampling stage. Here, we utilize the cubic function (i.e., $t=(1-(\\frac{t}{T})^{3})\\times T,\\ t\\in U(0,T)$) as the distribution of $t$.",
+    "section_ref": "3.4 Model Optimization",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "train_sketch.py",
+        "line_range": [
+          673,
+          676
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "Confirmed in `train_sketch.py`: the training loop samples uniform random timestep values and applies the cubic transform `(1 - timesteps**3) * noise_scheduler.config.num_train_timesteps` before using the resulting timesteps for forward diffusion. This implements the paper's early-stage-biased cubic sampling. The relevant enclosing block is `main(args)`; no finer repository-map candidate blocks were available.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "train_sketch.py",
+          "anchor_symbol": "",
+          "confidence": "medium",
+          "reason": "This is the repository's training script; timestep sampling for adapter optimization, including the stated non-uniform cubic transformation, would be performed at module level here."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 9,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 28.157,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 20,
+      "minimal_view_chars": 2266,
+      "minimal_view_est_tokens": 566,
+      "usage": {
+        "input_tokens": 359,
+        "output_tokens": 381,
+        "cache_read_input_tokens": 1697,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 6.854,
+      "resolver_tool_turns": 10,
+      "resolver_llm_duration_s": 21.287,
+      "resolver_usage": {
+        "input_tokens": 27705,
+        "output_tokens": 843,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 28.15734654199332
+  },
+  {
+    "paper_id": "lico_explainable_models_with_language_image_consistency",
+    "annotation_id": "28e9bccb",
+    "claim_text": "Specifically, for the ImageNet experiments, we utilize ResNet-50 as the image classifier [42]. In doing so, the convolutional layers preceding the final linear layer constitute the image encoder of LICO.",
+    "section_ref": "4.2 Implementation Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes the ImageNet backbone choice and identifies the convolutional trunk before the classifier as LICO's image encoder. The repository map includes CLIP and prompt-oriented model code, but no ImageNet training script or a ResNet-50 implementation/adapter; the only training script is explicitly for CIFAR-10, and its imported ResNet prompt module is not present in the map. Therefore the stated ImageNet ResNet-50 encoder implementation cannot be located.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 9,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 2.695,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 13,
+      "minimal_view_chars": 1357,
+      "minimal_view_est_tokens": 339,
+      "usage": {
+        "input_tokens": 355,
+        "output_tokens": 116,
+        "cache_read_input_tokens": 1455,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 2.673,
+      "resolver_tool_turns": 10,
+      "resolver_llm_duration_s": 21.287,
+      "resolver_usage": {
+        "input_tokens": 27705,
+        "output_tokens": 843,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 2.69483650001348
+  },
+  {
+    "paper_id": "electra_pre_training_text_encoders_as_discriminators_rather_than_generators",
+    "annotation_id": "b1724109",
+    "claim_text": "We also explored training the generator adversarially as in a GAN, using reinforcement learning to accommodate the discrete operations of sampling from the generator. See Appendix F for details.",
+    "section_ref": "3.2 Model Extensions",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The described GAN-style adversarial generator training with reinforcement learning is a concrete pre-training method, but the repository map shows no adversarial/RL/GAN trainer, loss, or sampling-gradient component. The pretrain helpers and data modules concern ordinary ELECTRA pre-training support, not the Appendix F extension. Therefore there is no genuine mapped implementation of this method.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 9,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 4.021,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 33,
+      "minimal_view_chars": 4969,
+      "minimal_view_est_tokens": 1242,
+      "usage": {
+        "input_tokens": 396,
+        "output_tokens": 190,
+        "cache_read_input_tokens": 2318,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 4.001,
+      "resolver_tool_turns": 10,
+      "resolver_llm_duration_s": 21.287,
+      "resolver_usage": {
+        "input_tokens": 27705,
+        "output_tokens": 843,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 4.021420417004265
+  },
+  {
+    "paper_id": "electra_pre_training_text_encoders_as_discriminators_rather_than_generators",
+    "annotation_id": "d50dc705",
+    "claim_text": "We experiment with instead using the following two-stage training procedure: 1. Train only the generator with $\\mathcal{L}_{\\text{MLM}}$ for $n$ steps. 2. Initialize the weights of the discriminator with the weights of the generator. Then train the discriminator with $\\mathcal{L}_{\\text{Disc}}$ for $n$ steps, keeping the generator\u2019s weights frozen.",
+    "section_ref": "3.2 Model Extensions",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The described two-stage procedure requires explicit generator-only MLM training, copying generator weights into the discriminator, and then freezing the generator during discriminator training. The repository map lists standard pre-training configuration, data helpers, and a pre-training runner, but identifies no component or symbol for staged training, cross-network weight initialization, or generator freezing. Related pre-training files therefore do not establish an implementation of this specific Model Extensions experiment.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 9,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 7.535,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 33,
+      "minimal_view_chars": 4969,
+      "minimal_view_est_tokens": 1242,
+      "usage": {
+        "input_tokens": 447,
+        "output_tokens": 439,
+        "cache_read_input_tokens": 2318,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 7.515,
+      "resolver_tool_turns": 10,
+      "resolver_llm_duration_s": 21.287,
+      "resolver_usage": {
+        "input_tokens": 27705,
+        "output_tokens": 843,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 7.535474458010867
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "ed8262a1",
+    "claim_text": "In this section we investigate how our approach quantitatively compares to existing models for generative image synthesis. In particular, we assess the performance of our model in terms of FID and compare to a variety of established models (GANs, VAEs, Flows, AR, Hybrid).",
+    "section_ref": "4.4 Benchmarking Image Synthesis Results",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This passage reports quantitative benchmark results (FID comparisons against GAN, VAE, flow, autoregressive, and hybrid models), rather than specifying an algorithm, model component, loss, or computation to implement. The repository map contains model and sampling code but no indicated evaluation/benchmark-results implementation, and table-level comparative results do not themselves map to code.",
+      "verdict": "not_applicable",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 9,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 25.185,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 42,
+      "minimal_view_chars": 4570,
+      "minimal_view_est_tokens": 1142,
+      "usage": {
+        "input_tokens": 349,
+        "output_tokens": 92,
+        "cache_read_input_tokens": 2374,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 2.371,
+      "resolver_tool_turns": 10,
+      "resolver_llm_duration_s": 21.287,
+      "resolver_usage": {
+        "input_tokens": 27705,
+        "output_tokens": 843,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 25.18518224998843
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "8a1aea79",
+    "claim_text": "More specifically, we replace the $L_2$ loss used in [72] for $\\mathcal{L}_{\\text{rec}}$ by a perceptual loss and introduce an adversarial training procedure with a patch-based discriminator $D$ [28] that aims to differentiate between real and reconstructed images.",
+    "section_ref": "3.1 Learning an Effective Codebook of Image Constituents for Use in Transformers (Learning a Perceptually Rich Codebook)",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          78,
+          87
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "Confirmed in `VQLPIPSWithDiscriminator`: it creates an LPIPS perceptual loss and adds it to the reconstruction objective, while its two optimizer branches train the generator against discriminator outputs and train the discriminator on real inputs versus reconstructed images. `NLayerDiscriminator` is explicitly a PatchGAN-style discriminator producing a prediction map.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "anchor_symbol": "VQLPIPSWithDiscriminator",
+          "confidence": "high",
+          "reason": "This loss component combines LPIPS perceptual reconstruction loss with adversarial discriminator training for VQGAN reconstructions."
+        },
+        {
+          "filepath": "taming/modules/discriminator/model.py",
+          "anchor_symbol": "NLayerDiscriminator",
+          "confidence": "high",
+          "reason": "This is the patch-based discriminator architecture used by the perceptual/adversarial VQ loss."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 10,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 18.716,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 42,
+      "minimal_view_chars": 4570,
+      "minimal_view_est_tokens": 1142,
+      "usage": {
+        "input_tokens": 371,
+        "output_tokens": 176,
+        "cache_read_input_tokens": 2374,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 3.59,
+      "resolver_tool_turns": 6,
+      "resolver_llm_duration_s": 15.11,
+      "resolver_usage": {
+        "input_tokens": 22183,
+        "output_tokens": 963,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 18.71621408298961
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "de44c413",
+    "claim_text": "where we compute the adaptive weight $\\lambda$ according to $\\lambda=\\frac{\\nabla_{G_{L}}[\\mathcal{L}_{\\text{rec}}]}{\\nabla_{G_{L}}[\\mathcal{L}_{\\text{GAN}}]+\\delta}$ (7) where $\\mathcal{L}_{\\text{rec}}$ is the perceptual reconstruction loss [81], $\\nabla_{G_{L}}[\\cdot]$ denotes the gradient of its input w.r.t. the last layer $L$ of the decoder, and $\\delta=10^{-6}$ is used for numerical stability.",
+    "section_ref": "3.1 Learning an Effective Codebook of Image Constituents for Use in Transformers (Learning a Perceptually Rich Codebook)",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          63,
+          74
+        ]
+      },
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          107,
+          107
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "`VQLPIPSWithDiscriminator.calculate_adaptive_weight` computes gradients of the reconstruction/NLL loss and generator GAN loss with respect to the decoder's supplied last layer, then forms their norm ratio with a numerical-stability term. `forward` builds the perceptual reconstruction loss and applies this adaptive discriminator weight during the generator update. The implementation uses `1e-4` in the denominator, rather than the paper's stated `1e-6`.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "This loss module combines LPIPS perceptual reconstruction loss with the discriminator/GAN loss and is the direct location for adaptive adversarial-loss weighting."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 8,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 23.821,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 42,
+      "minimal_view_chars": 4570,
+      "minimal_view_est_tokens": 1142,
+      "usage": {
+        "input_tokens": 437,
+        "output_tokens": 157,
+        "cache_read_input_tokens": 2374,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 2.648,
+      "resolver_tool_turns": 9,
+      "resolver_llm_duration_s": 21.153,
+      "resolver_usage": {
+        "input_tokens": 25334,
+        "output_tokens": 1098,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 23.82113058300456
+  },
+  {
+    "paper_id": "generative_causal_explanations_of_black_box_classifiers",
+    "annotation_id": "8a44a864",
+    "claim_text": "Algorithm 1 Principled procedure for selecting (K, L, \u03bb). 1: Initialize K, L, \u03bb = 0. Optimizing only D, increase L until objective plateaus. 2: repeat increment K and decrement L. Increase \u03bb until D approaches value from Step 1. 3: until C reaches plateau. Use (K, L, \u03bb) from immediately before plateau was reached.",
+    "section_ref": "3.4 Training procedure (Algorithm 1)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "GCE.py implements training for caller-supplied K, L, and lam, including the combined causal-effect and likelihood loss. It does not implement Algorithm 1's hyperparameter-selection procedure: there is no initialization at zero, iterative K/L adjustment, lambda search to match D, plateau detection for D or C, or selection of pre-plateau values. Therefore, the described algorithm has no genuine implementation in the investigated candidate.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "GCE.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "Core GCE training/objective module, combining loss_functions and causaleffect; this is the appropriate location for the K/L/lambda training and selection workflow."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 7,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 16.828,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 27,
+      "minimal_view_chars": 2593,
+      "minimal_view_est_tokens": 648,
+      "usage": {
+        "input_tokens": 314,
+        "output_tokens": 309,
+        "cache_read_input_tokens": 1849,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 4.487,
+      "resolver_tool_turns": 5,
+      "resolver_llm_duration_s": 12.32,
+      "resolver_usage": {
+        "input_tokens": 14801,
+        "output_tokens": 630,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 16.82841891600401
+  },
+  {
+    "paper_id": "generative_causal_explanations_of_black_box_classifiers",
+    "annotation_id": "0aece0f6",
+    "claim_text": "To properly navigate this trade-off it is instructive to view (3) as a constrained problem [64] in which C is maximized subject to an upper bound on D. Algorithm 1 provides a principled method for parameter selection based on this idea.",
+    "section_ref": "3.4 Training procedure",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "GCE.py implements the underlying weighted training objective in GenerativeCausalExplainer.train: it accepts a manually supplied regularization parameter `lam` and optimizes `causalEffect + lam * nll`. However, it contains no constrained optimization procedure, upper-bound handling for D, or Algorithm-1-style parameter-selection logic. Therefore the paper's principled parameter-selection procedure is not implemented in the investigated repository candidate.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "GCE.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "Core GCE training implementation; it combines causal-effect and loss-function modules and is the appropriate location for the constrained-objective parameter-selection procedure."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 7,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 19.708,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 27,
+      "minimal_view_chars": 2593,
+      "minimal_view_est_tokens": 648,
+      "usage": {
+        "input_tokens": 278,
+        "output_tokens": 296,
+        "cache_read_input_tokens": 1849,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 4.339,
+      "resolver_tool_turns": 6,
+      "resolver_llm_duration_s": 15.347,
+      "resolver_usage": {
+        "input_tokens": 17624,
+        "output_tokens": 623,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 19.707725208019838
+  },
+  {
+    "paper_id": "exacerbating_algorithmic_bias_through_fairness_attacks",
+    "annotation_id": "2f3df031",
+    "claim_text": "By combining the above constraint with the original classification loss and maximizing it, the attacker can harm both fairness and accuracy at the same time via a regularization term, \u03bb, that controls the trade-off between these two terms.",
+    "section_ref": "Poisoning Attacks against Fairness: Influence Attack on Fairness",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The fairness/accuracy attack objective is implemented through the adversarial-loss gradient path: the model selects `grad_adversarial_loss_op` when `loss_type='adversarial_loss'`, and the iterative poisoning step passes the selected loss type into the influence-gradient computation. However, the repository map did not expose a resolvable symbol for the confirmed methods (lookup_symbol returned no match), so no valid map-qualified symbol/span can be returned under the required output rules.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "Fairness_attack/iterative_attack.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "Implements the iterative optimization used for the fairness poisoning attack, including the attack objective that trades off classification loss and a fairness-targeting regularization term."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 12,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 28.768,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 13,
+      "minimal_view_chars": 1598,
+      "minimal_view_est_tokens": 399,
+      "usage": {
+        "input_tokens": 292,
+        "output_tokens": 450,
+        "cache_read_input_tokens": 1483,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 7.383,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 21.362,
+      "resolver_usage": {
+        "input_tokens": 69647,
+        "output_tokens": 743,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 28.768113500002073
+  },
+  {
+    "paper_id": "faircal_fairness_calibration_for_face_verification",
+    "annotation_id": "df0950bd",
+    "claim_text": "As is standard for face recognition models, we pre-processed the images by cropping them using a Multi-Task Convolution Neural Network (MTCNN) algorithm. If the algorithm failed to identify a face, the pair was removed from the analysis.",
+    "section_ref": "5 Experimental Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes image-level face detection/cropping with MTCNN and removal of failed face pairs, which would normally require dataset-preprocessing code. The repository map contains only approach, calibration, utility, and experiment-script files; it shows no dataset-preprocessing or MTCNN/face-detection implementation, and no symbols are listed that establish such functionality. The listed face-verification calibration approaches are related to downstream analysis but do not genuinely implement MTCNN cropping or failed-detection filtering.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 12,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 2.666,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 8,
+      "minimal_view_chars": 1072,
+      "minimal_view_est_tokens": 268,
+      "usage": {
+        "input_tokens": 372,
+        "output_tokens": 122,
+        "cache_read_input_tokens": 1340,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 2.65,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 21.362,
+      "resolver_usage": {
+        "input_tokens": 69647,
+        "output_tokens": 743,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 2.6665415840107016
+  },
+  {
+    "paper_id": "faircal_fairness_calibration_for_face_verification",
+    "annotation_id": "6b27a17f",
+    "claim_text": "We used three distinct pretrained models: two Inception Resnet models obtained from Esler 2021 (MIT License), one trained on the VGGFace2 dataset and another on the CASIA-Webface dataset, and an ArcFace model obtained from Sharma 2021 (Apache 2.0 license) and trained on the refined version of MS-Celeb-1M.",
+    "section_ref": "5 Experimental Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content concerns obtaining and using three specific pretrained face-recognition architectures/datasets. The repository map contains calibration approaches, calibration methods, utilities, and an experiment script, but no model-definition, pretrained-model loading, face-image inference, or embedding-extraction module. The listed imports likewise do not indicate Inception-ResNet, ArcFace, VGGFace2, CASIA-Webface, or MS-Celeb-1M model implementations. Thus the map provides no genuine anchor for these pretrained models; the repository appears to operate on already available verification data/features.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 12,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 4.15,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 8,
+      "minimal_view_chars": 1072,
+      "minimal_view_est_tokens": 268,
+      "usage": {
+        "input_tokens": 399,
+        "output_tokens": 229,
+        "cache_read_input_tokens": 1340,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 4.131,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 21.362,
+      "resolver_usage": {
+        "input_tokens": 69647,
+        "output_tokens": 743,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 4.149778999999398
+  },
+  {
+    "paper_id": "decaf_generating_fair_synthetic_data_using_causally_aware_generative_networks",
+    "annotation_id": "a7f2da22",
+    "claim_text": "We use the Credit Approval dataset from [40], with graph G as discovered by the causal discovery algorithm FGES [41] using Tetrad [42]. We inject direct bias by decreasing the probability that a sample will have their credit approved based on the chosen A. The credit_approval for this population was synthetically denied (set to 0) with some bias probability \u03b2.",
+    "section_ref": "6.2 Debiasing Credit Approval (synthetic bias injection)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The described operation is a concrete experimental preprocessing step: loading the Credit Approval population and synthetically setting credit_approval to 0 according to a protected attribute and bias probability. The repository map contains only the core DECAF model (decaf/DECAF.py), a generic dataset module (decaf/data.py), and utilities; it shows no experiment, Credit Approval, FGES/Tetrad, graph-discovery, or bias-injection-specific symbol. The generic dataset file alone is not evidence that this particular transformation is implemented.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 12,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 4.427,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 9,
+      "minimal_view_chars": 656,
+      "minimal_view_est_tokens": 164,
+      "usage": {
+        "input_tokens": 276,
+        "output_tokens": 262,
+        "cache_read_input_tokens": 1261,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 4.414,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 21.362,
+      "resolver_usage": {
+        "input_tokens": 69647,
+        "output_tokens": 743,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 4.427154042001348
+  },
+  {
+    "paper_id": "decaf_generating_fair_synthetic_data_using_causally_aware_generative_networks",
+    "annotation_id": "d78b19fd",
+    "claim_text": "We train an MLP using default scikit-learn hyperparameters on the generated dataset to use as our downstream classifier.",
+    "section_ref": "6 Experiments (downstream classifier)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes an experimental downstream evaluation step: training a scikit-learn MLP classifier with default hyperparameters on generated data. The repository map contains only DECAF model/data/logger modules and lists no experiment script, scikit-learn dependency, classifier, or evaluation function. Thus no genuine implementation of this downstream MLP training is shown.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 12,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 1.809,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 9,
+      "minimal_view_chars": 656,
+      "minimal_view_est_tokens": 164,
+      "usage": {
+        "input_tokens": 217,
+        "output_tokens": 91,
+        "cache_read_input_tokens": 1261,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 1.796,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 21.362,
+      "resolver_usage": {
+        "input_tokens": 69647,
+        "output_tokens": 743,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 1.8089327499910723
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "599aacb6",
+    "claim_text": "Finally, contact the multi-head and get the final patch-wise representation Attn_N, which is: Attn_N = Concat(Attn_N1, \u22ef, Attn_Nh) W_N^O (3) where W_N^O \u2208 R^{d_model \u00d7 d_model} is a learnable parameter matrix.",
+    "section_ref": "3.2.1 Dual Attention (Eq. 3)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "`model/attn.py` declares `out_projection = nn.Linear(d_values * n_heads, d_model)`, but `AttentionLayer.forward` never concatenates multi-head attention outputs or applies that projection. It invokes dual attention and returns only `series, prior`, which are attention maps. Thus the Eq. 3 final projected patch-wise representation is not genuinely implemented.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "model/attn.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "This is the repository's attention-model module and is the direct location for multi-head attention concatenation and the learnable output projection described by Eq. 3."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 5,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 18.462,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 32,
+      "minimal_view_chars": 3955,
+      "minimal_view_est_tokens": 988,
+      "usage": {
+        "input_tokens": 331,
+        "output_tokens": 153,
+        "cache_read_input_tokens": 2158,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 2.605,
+      "resolver_tool_turns": 5,
+      "resolver_llm_duration_s": 15.835,
+      "resolver_usage": {
+        "input_tokens": 11030,
+        "output_tokens": 663,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 18.461902707989793
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "aa8405d7",
+    "claim_text": "Finally, contact the multi-head and get the final in-patch representation Attn_P, which is: Attn_P = Concat(Attn_P1, \u22ef, Attn_Ph) W_P^O (6) where W_P^O \u2208 R^{d_model \u00d7 d_model} is a learnable parameter matrix.",
+    "section_ref": "3.2.1 Dual Attention (Eq. 6)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "`model/attn.py` declares `AttentionLayer.out_projection` with the expected multi-head output dimensions, but it is never called. Its forward path reshapes values into heads and returns the outputs of `inner_attention` directly, without concatenating attention heads and applying the output projection specified in Eq. 6. Therefore, no genuine implementation of this operation was confirmed.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "model/attn.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "This is the dedicated attention-model module and is the direct implementation location for the multi-head in-patch attention output and its learnable output projection."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 5,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 17.671,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 32,
+      "minimal_view_chars": 3955,
+      "minimal_view_est_tokens": 988,
+      "usage": {
+        "input_tokens": 331,
+        "output_tokens": 149,
+        "cache_read_input_tokens": 2158,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 2.664,
+      "resolver_tool_turns": 6,
+      "resolver_llm_duration_s": 14.992,
+      "resolver_usage": {
+        "input_tokens": 13535,
+        "output_tokens": 563,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 17.671471375011606
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "4e71e8ab",
+    "claim_text": "We compare our model with the 26 baselines for comprehensive evaluations, including the reconstruction-based model: AutoEncoder, LSTM-VAE, OmniAnomaly, BeatGAN, InterFusion, Anomaly Transformer; the autoregression-based models: VAR, Autoregression, LSTM-RNN, LSTM, CL-MPPCA; the density-estimation models: LOF, MPPCACD, DAGMM; the clustering-based methods: Deep-SVDD, THOC, ITAD; the classic methods: OCSVM, OCSVM-based subsequence clustering (OCSVM*), IForest, IForest-based subsequence clustering (IForest*), Gradient boosting regression (GBRT); the change point detection and time series segmentation methods: BOCPD, U-Time, TS-CP2.",
+    "section_ref": "4 Experiments (Baselines)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This passage is an experimental-baselines listing, not an algorithmic component of DCdetector itself. The repository map contains the DCdetector model, training, data loading, and metric code, but no implementations or baseline-specific modules for AutoEncoder, LSTM-VAE, OmniAnomaly, BeatGAN, InterFusion, Anomaly Transformer, VAR, LOF, Deep-SVDD, OCSVM, IForest, BOCPD, U-Time, TS-CP2, or the other named comparison methods. Baseline comparison results may have been obtained from external implementations, but no corresponding code is mapped here.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 5,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 2.842,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "openai",
+      "model": "gpt-5.6-terra",
+      "repo_map_files": 32,
+      "minimal_view_chars": 3955,
+      "minimal_view_est_tokens": 988,
+      "usage": {
+        "input_tokens": 420,
+        "output_tokens": 148,
+        "cache_read_input_tokens": 2158,
+        "cache_creation_input_tokens": 0
+      },
+      "planner_generate_duration_s": 2.828,
+      "resolver_tool_turns": 6,
+      "resolver_llm_duration_s": 14.992,
+      "resolver_usage": {
+        "input_tokens": 13535,
+        "output_tokens": 563,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "resolve_model": "gpt-5.6-terra"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 2.8417830420075916
+  }
+]
