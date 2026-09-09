@@ -17,7 +17,13 @@ from src.utils import clone_repo_to_temp_dir
 from .schema import CandidateSpan, RepoMap
 from .repo_map import DEFAULT_CACHE_DIR, estimate_tokens, load_or_build
 from .repo_map_tools import REPO_MAP_TOOL_SPECS, RepoMapToolRunner
-from .utils import finalize_resolver_verdict, resolve_model
+from .utils import (
+    extract_anthropic_text,
+    finalize_resolver_verdict,
+    is_openai_model,
+    resolve_model,
+    supports_temperature,
+)
 from .planner import Planner, _usage_dict
 
 logger = logging.getLogger(__name__)
@@ -205,27 +211,12 @@ class Resolver:
         )
 
         started_at = time.perf_counter()
-        message = await self._client.messages.create(
-            model=model_id,
-            max_tokens=4096,
-            temperature=self.temperature,
-            system=RESOLVER_SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": prompt}],
-            output_config={
-                "format": {"type": "json_schema", "schema": resolver_schema},
-            },
-        )
-
-        raw_text = ""
-        if isinstance(message.content, list) and message.content:
-            raw_text = getattr(message.content[0], "text", "") or ""
-        parsed = _parse_json_result(raw_text)
-        if parsed is None and raw_text:
-            logger.warning("resolve_menu: failed to parse JSON raw=%s", raw_text[:500])
-        if not isinstance(parsed, dict):
-            parsed = {}
-
-        usage = _usage_dict(message.usage)
+        if is_openai_model(model_id):
+            parsed, usage = await self._resolve_menu_openai(prompt, model_id)
+            api = "openai"
+        else:
+            parsed, usage = await self._resolve_menu_anthropic(prompt, model_id)
+            api = "anthropic"
         symbols = parsed.get("symbols")
         if not isinstance(symbols, list):
             symbols = []
@@ -234,7 +225,7 @@ class Resolver:
         menu_metrics = {
             "duration_s": llm_duration_s,
             "model": model_id,
-            "api": "anthropic",
+            "api": api,
             "kind": "menu",
             "tool_calls": 0,
             "prompt_chars": len(prompt),
@@ -257,6 +248,63 @@ class Resolver:
         self._log_prediction_summary(snippets)
         return _pack_resolver_result(parsed, snippets)
 
+    async def _resolve_menu_anthropic(
+        self, prompt: str, model_id: str
+    ) -> tuple[dict, dict | None]:
+        create_kwargs = {
+            "model": model_id,
+            "max_tokens": 4096,
+            "system": RESOLVER_SYSTEM_PROMPT,
+            "messages": [{"role": "user", "content": prompt}],
+            "output_config": {
+                "format": {"type": "json_schema", "schema": resolver_schema},
+            },
+        }
+        if supports_temperature(model_id):
+            create_kwargs["temperature"] = self.temperature
+        message = await self._client.messages.create(**create_kwargs)
+        raw_text = extract_anthropic_text(message.content)
+        parsed = _parse_json_result(raw_text)
+        if parsed is None and raw_text:
+            logger.warning("resolve_menu: failed to parse JSON raw=%s", raw_text[:500])
+        if not isinstance(parsed, dict):
+            parsed = {}
+        return parsed, _usage_dict(message.usage)
+
+    async def _resolve_menu_openai(
+        self, prompt: str, model_id: str
+    ) -> tuple[dict, dict | None]:
+        from .openai_api import (
+            PROMPT_CACHE_TTL,
+            cached_developer_message,
+            get_openai_client,
+            json_schema_text,
+            output_text,
+            prompt_cache_key,
+            usage_from_responses,
+            user_message,
+        )
+
+        prefix = RESOLVER_SYSTEM_PROMPT
+        response = await get_openai_client().responses.create(
+            model=model_id,
+            input=[cached_developer_message(prefix), user_message(prompt)],
+            text=json_schema_text(
+                name="resolver_result", schema=resolver_schema, strict=False
+            ),
+            prompt_cache_key=prompt_cache_key("menu", prefix),
+            prompt_cache_options={"mode": "explicit", "ttl": PROMPT_CACHE_TTL},
+            max_output_tokens=4096,
+            store=False,
+        )
+        raw_text = output_text(response)
+        parsed = _parse_json_result(raw_text)
+        if parsed is None and raw_text:
+            logger.warning("resolve_menu: failed to parse JSON raw=%s", raw_text[:500])
+        if not isinstance(parsed, dict):
+            parsed = {}
+        return parsed, usage_from_responses(response.usage)
+
     @op(name="resolver_resolve_crawl")
     async def _resolve_guided_crawl(
         self,
@@ -268,6 +316,10 @@ class Resolver:
     ):
         model_id = resolve_model(self.model)
         planner_list = candidates.get("candidates") or []
+        if is_openai_model(model_id):
+            return await self._resolve_guided_crawl_openai(
+                content, context, candidates, repo_map, repo_root, model_id, planner_list
+            )
         prefer_fps = [c.get("filepath", "") for c in planner_list if c.get("filepath")]
         prompt = build_resolver_crawl_prompt(
             content=content,
@@ -292,18 +344,21 @@ class Resolver:
         usage_total = None
         tool_calls = 0
         turns = 0
+        use_temperature = supports_temperature(model_id)
 
         for _ in range(CRAWL_MAX_TOOL_TURNS):
             turns += 1
-            message = await self._client.messages.create(
-                model=model_id,
-                max_tokens=4096,
-                temperature=self.temperature,
-                cache_control={ "type": "ephemeral", "ttl": "1h" },
-                system=RESOLVER_CRAWL_SYSTEM_PROMPT,
-                messages=messages,
-                tools=REPO_MAP_TOOL_SPECS,
-            )
+            turn_kwargs = {
+                "model": model_id,
+                "max_tokens": 4096,
+                "cache_control": {"type": "ephemeral", "ttl": "1h"},
+                "system": RESOLVER_CRAWL_SYSTEM_PROMPT,
+                "messages": messages,
+                "tools": REPO_MAP_TOOL_SPECS,
+            }
+            if use_temperature:
+                turn_kwargs["temperature"] = self.temperature
+            message = await self._client.messages.create(**turn_kwargs)
             usage_total = _add_usage(usage_total, _usage_dict(message.usage))
             messages.append({"role": "assistant", "content": message.content})
             tool_blocks = [
@@ -336,21 +391,21 @@ class Resolver:
                 ),
             }
         )
-        final = await self._client.messages.create(
-            model=model_id,
-            max_tokens=4096,
-            temperature=self.temperature,
-            system=RESOLVER_SYSTEM_PROMPT,
-            messages=messages,
-            output_config={
+        final_kwargs = {
+            "model": model_id,
+            "max_tokens": 4096,
+            "system": RESOLVER_SYSTEM_PROMPT,
+            "messages": messages,
+            "output_config": {
                 "format": {"type": "json_schema", "schema": resolver_schema},
             },
-        )
+        }
+        if use_temperature:
+            final_kwargs["temperature"] = self.temperature
+        final = await self._client.messages.create(**final_kwargs)
         usage_total = _add_usage(usage_total, _usage_dict(final.usage))
 
-        raw_text = ""
-        if isinstance(final.content, list) and final.content:
-            raw_text = getattr(final.content[0], "text", "") or ""
+        raw_text = extract_anthropic_text(final.content)
         parsed = _parse_json_result(raw_text)
         if parsed is None and raw_text:
             logger.warning("resolve_crawl: failed to parse JSON raw=%s", raw_text[:500])
@@ -385,6 +440,148 @@ class Resolver:
             (usage_total or {}).get("output_tokens"),
         )
 
+        snippets = self.resolve_spans(symbols, repo_map=repo_map, repo_root=repo_root)
+        self._log_prediction_summary(snippets)
+        return _pack_resolver_result(parsed, snippets)
+
+    async def _resolve_guided_crawl_openai(
+        self,
+        content: str,
+        context: str,
+        candidates: dict,
+        repo_map: RepoMap,
+        repo_root: Path,
+        model_id: str,
+        planner_list: list,
+    ):
+        """Same repo-map tool loop as Claude crawl, via the OpenAI Responses API."""
+        from .openai_api import (
+            PROMPT_CACHE_TTL,
+            cached_developer_message,
+            function_calls,
+            function_tools_from_anthropic,
+            get_openai_client,
+            json_schema_text,
+            output_text,
+            parse_tool_arguments,
+            prompt_cache_key,
+            usage_from_responses,
+            user_message,
+        )
+
+        prefer_fps = [c.get("filepath", "") for c in planner_list if c.get("filepath")]
+        prompt = build_resolver_crawl_prompt(
+            content=content,
+            context=context,
+            planner_output=candidates,
+            max_snippets=5,
+        )
+        runner = RepoMapToolRunner(
+            repo_map, repo_root, prefer_filepaths=prefer_fps
+        )
+        logger.info(
+            "resolve_crawl: chars=%d est_tokens=~%d planner_candidates=%d model=%s api=openai",
+            len(prompt),
+            estimate_tokens(prompt),
+            len(planner_list),
+            model_id,
+        )
+
+        client = get_openai_client()
+        tools = function_tools_from_anthropic(REPO_MAP_TOOL_SPECS)
+        cache_key = prompt_cache_key("crawl", RESOLVER_CRAWL_SYSTEM_PROMPT)
+        input_items: list[dict] = [
+            cached_developer_message(RESOLVER_CRAWL_SYSTEM_PROMPT),
+            user_message(prompt),
+        ]
+        started_at = time.perf_counter()
+        usage_total = None
+        tool_calls = 0
+        turns = 0
+
+        for _ in range(CRAWL_MAX_TOOL_TURNS):
+            turns += 1
+            response = await client.responses.create(
+                model=model_id,
+                input=input_items,
+                tools=tools,
+                prompt_cache_key=cache_key,
+                prompt_cache_options={"mode": "explicit", "ttl": PROMPT_CACHE_TTL},
+                max_output_tokens=4096,
+                store=False,
+            )
+            usage_total = _add_usage(usage_total, usage_from_responses(response.usage))
+            input_items.extend(list(response.output or []))
+            calls = function_calls(response)
+            if not calls:
+                break
+            for call in calls:
+                tool_calls += 1
+                inp = parse_tool_arguments(getattr(call, "arguments", None))
+                input_items.append(
+                    {
+                        "type": "function_call_output",
+                        "call_id": call.call_id,
+                        "output": runner.dispatch(call.name, inp),
+                    }
+                )
+
+        input_items.append(
+            user_message(
+                "Return your final localization as JSON only: reasoning, verdict "
+                "(implemented | not_implemented | not_applicable), and symbols "
+                "(filepath, name, span indices from lookup_symbol). "
+                "Use not_implemented with empty symbols when investigation found no "
+                "genuine implementation."
+            )
+        )
+        final = await client.responses.create(
+            model=model_id,
+            input=input_items,
+            text=json_schema_text(
+                name="resolver_result", schema=resolver_schema, strict=False
+            ),
+            prompt_cache_key=cache_key,
+            prompt_cache_options={"mode": "explicit", "ttl": PROMPT_CACHE_TTL},
+            max_output_tokens=4096,
+            store=False,
+        )
+        usage_total = _add_usage(usage_total, usage_from_responses(final.usage))
+
+        raw_text = output_text(final)
+        parsed = _parse_json_result(raw_text)
+        if parsed is None and raw_text:
+            logger.warning("resolve_crawl: failed to parse JSON raw=%s", raw_text[:500])
+        if not isinstance(parsed, dict):
+            parsed = {}
+        symbols = parsed.get("symbols")
+        if not isinstance(symbols, list):
+            symbols = []
+
+        duration_s = round(time.perf_counter() - started_at, 3)
+        crawl_metrics = {
+            "duration_s": duration_s,
+            "model": model_id,
+            "api": "openai",
+            "kind": "guided-crawl",
+            "prompt_chars": len(prompt),
+            "prompt_est_tokens": estimate_tokens(prompt),
+            "usage": usage_total,
+            "num_symbols": len(symbols),
+            "planner_candidates": len(planner_list),
+            "tool_calls": tool_calls,
+            "tool_turns": turns,
+        }
+        log_summary("resolver_resolve_crawl", crawl_metrics)
+        self._last_metrics = crawl_metrics
+        logger.info(
+            "resolve_crawl: done api=openai duration=%.2fs symbols=%s tool_calls=%s in=%s out=%s",
+            duration_s,
+            len(symbols),
+            tool_calls,
+            (usage_total or {}).get("input_tokens"),
+            (usage_total or {}).get("output_tokens"),
+        )
         snippets = self.resolve_spans(symbols, repo_map=repo_map, repo_root=repo_root)
         self._log_prediction_summary(snippets)
         return _pack_resolver_result(parsed, snippets)

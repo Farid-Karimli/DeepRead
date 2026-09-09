@@ -26,6 +26,8 @@ dependencies = [
     "sentence-transformers>=2.2.2",
     "huggingface-hub<0.26",
     "treesitter-chunker>=2.2.23",
+    "openai-codex>=0.147.0",
+    "openai>=3.8.0",
 ]
 authors = [
     { name = "DeepRead Team" }

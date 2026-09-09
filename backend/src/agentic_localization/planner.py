@@ -1,7 +1,8 @@
 """
 Planner: agent 1 of the two-agent localization pipeline.
 
-Generation (`get_candidates`): one Anthropic call over the minimal repo map.
+Generation (`get_candidates`): one structured LLM call over the minimal repo
+map (Anthropic Messages API or OpenAI Responses API).
 Resolution (`resolve_anchors`): map (filepath, anchor_symbol) → line spans.
 
     python -m src.agentic_localization.planner
@@ -21,13 +22,24 @@ from anthropic import AsyncAnthropic
 from src.agent_utils import _parse_json_result, planner_schema
 from src.config import ANTHROPIC_API_KEY
 from src.observability import init_weave, log_summary, op
-from src.prompts import build_planner_prompt
+from src.prompts import (
+    build_planner_openai_prefix,
+    build_planner_openai_user,
+    build_planner_prompt,
+)
 from src.types import ContentToCodeResult
 from src.utils import clone_repo_to_temp_dir
 
 from .repo_map import DEFAULT_CACHE_DIR, estimate_tokens, load_or_build, render_minimal_view
 from .schema import FileRecord, RepoMap, SymbolRecord
-from .utils import finalize_resolver_verdict, planner_verdict_skips_resolve, resolve_model
+from .utils import (
+    extract_anthropic_text,
+    finalize_resolver_verdict,
+    is_openai_model,
+    planner_verdict_skips_resolve,
+    resolve_model,
+    supports_temperature,
+)
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -97,28 +109,17 @@ class Planner:
             model_id,
         )
 
-        message = await self._client.messages.create(
-            model=model_id,
-            max_tokens=4096,
-            temperature=self.temperature,
-            cache_control={ "type": "ephemeral", "ttl": "1h" },
-            system=PLANNER_SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": prompt}],
-            output_config={
-                "format": {"type": "json_schema", "schema": planner_schema},
-            },
-        )
+        if is_openai_model(model_id):
+            parsed, usage, api = await self._get_candidates_openai(
+                blob=blob,
+                content=content,
+                context=context,
+                memory_hints=memory_hints,
+                model_id=model_id,
+            )
+        else:
+            parsed, usage, api = await self._get_candidates_anthropic(prompt, model_id)
 
-        raw_text = ""
-        if isinstance(message.content, list) and message.content:
-            raw_text = getattr(message.content[0], "text", "") or ""
-        parsed = _parse_json_result(raw_text)
-        if parsed is None and raw_text:
-            logger.warning("get_candidates: failed to parse JSON raw=%s", raw_text[:500])
-        if not isinstance(parsed, dict):
-            parsed = {}
-
-        usage = _usage_dict(message.usage)
         candidates = parsed.get("candidates")
         if not isinstance(candidates, list):
             candidates = []
@@ -127,7 +128,7 @@ class Planner:
         generate_metrics = {
             "duration_s": duration_s,
             "model": model_id,
-            "api": "anthropic",
+            "api": api,
             "repo_map_files": len(repo_map.files),
             "minimal_view_chars": len(blob),
             "minimal_view_est_tokens": estimate_tokens(blob),
@@ -151,6 +152,75 @@ class Planner:
             "candidates": candidates,
             "generate_metrics": generate_metrics,
         }
+
+    async def _get_candidates_anthropic(
+        self, prompt: str, model_id: str
+    ) -> tuple[dict[str, Any], dict[str, Any] | None, str]:
+        create_kwargs: dict[str, Any] = {
+            "model": model_id,
+            "max_tokens": 4096,
+            "cache_control": {"type": "ephemeral", "ttl": "1h"},
+            "system": PLANNER_SYSTEM_PROMPT,
+            "messages": [{"role": "user", "content": prompt}],
+            "output_config": {
+                "format": {"type": "json_schema", "schema": planner_schema},
+            },
+        }
+        if supports_temperature(model_id):
+            create_kwargs["temperature"] = self.temperature
+        message = await self._client.messages.create(**create_kwargs)
+        raw_text = extract_anthropic_text(message.content)
+        parsed = _parse_json_result(raw_text)
+        if parsed is None and raw_text:
+            logger.warning("get_candidates: failed to parse JSON raw=%s", raw_text[:500])
+        if not isinstance(parsed, dict):
+            parsed = {}
+        return parsed, _usage_dict(message.usage), "anthropic"
+
+    async def _get_candidates_openai(
+        self,
+        *,
+        blob: str,
+        content: str,
+        context: str,
+        memory_hints: list[dict] | None,
+        model_id: str,
+    ) -> tuple[dict[str, Any], dict[str, Any] | None, str]:
+        """Same job as the Anthropic planner: one structured JSON call, no tools."""
+        from .openai_api import (
+            PROMPT_CACHE_TTL,
+            cached_developer_message,
+            get_openai_client,
+            json_schema_text,
+            output_text,
+            prompt_cache_key,
+            usage_from_responses,
+            user_message,
+        )
+
+        prefix = PLANNER_SYSTEM_PROMPT + "\n" + build_planner_openai_prefix(
+            blob, max_candidates=self.max_candidates
+        )
+        user = build_planner_openai_user(content, context, memory_hints)
+        response = await get_openai_client().responses.create(
+            model=model_id,
+            input=[cached_developer_message(prefix), user_message(user)],
+            text=json_schema_text(name="planner_result", schema=planner_schema, strict=True),
+            prompt_cache_key=prompt_cache_key("planner", prefix),
+            prompt_cache_options={"mode": "explicit", "ttl": PROMPT_CACHE_TTL},
+            max_output_tokens=4096,
+            store=False,
+        )
+        raw_text = output_text(response)
+        parsed = _parse_json_result(raw_text)
+        if parsed is None and raw_text:
+            logger.warning("get_candidates: failed to parse JSON raw=%s", raw_text[:500])
+        if not isinstance(parsed, dict):
+            parsed = {}
+        return parsed, usage_from_responses(response.usage), "openai"
+
+    async def aclose(self) -> None:
+        return
 
     @op(name="planner_resolve_anchors")
     def resolve_anchors(
