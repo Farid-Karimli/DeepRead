@@ -149,7 +149,6 @@ class PlanResolvePipeline:
             "pipeline_kind": self.kind,
             "api": generate_metrics.get("api"),
             "model": generate_metrics.get("model"),
-            "resolve_model": self.resolver.model,
             "repo_map_files": generate_metrics.get("repo_map_files"),
             "minimal_view_chars": generate_metrics.get("minimal_view_chars"),
             "minimal_view_est_tokens": generate_metrics.get(
@@ -163,6 +162,18 @@ class PlanResolvePipeline:
             process_metrics["num_tool_calls"] = last.get("tool_calls", 0)
             process_metrics["resolver_tool_turns"] = last.get("tool_turns")
             process_metrics["resolver_llm_duration_s"] = last.get("duration_s")
+            # The resolver (menu/crawl) tracks its own token usage internally
+            # (`Resolver._last_metrics["usage"]`) but it was previously dropped
+            # here, so `evaluate.py`'s token/cost rollups only ever saw the
+            # planner's usage. Persist it under its own key (paired with
+            # `resolve_model` below) since the resolver can run a different
+            # model than the planner.
+            process_metrics["resolver_usage"] = last.get("usage")
+            # `last["model"]` is the resolver's fully-resolved model id (e.g.
+            # "claude-sonnet-4-5-20250929"), not the alias - use it so cost
+            # lookups by exact model id succeed.
+            if last.get("model"):
+                process_metrics["resolve_model"] = last["model"]
 
         result = final.model_dump()
         result["planner_candidates"] = gen.get("candidates") or []
@@ -190,3 +201,8 @@ class PlanResolvePipeline:
             len(result.get("code_snippets") or []),
         )
         return result
+
+    async def aclose(self) -> None:
+        closer = getattr(self.planner, "aclose", None)
+        if closer is not None:
+            await closer()

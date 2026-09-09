@@ -38,7 +38,13 @@ GitHub repo to be cloned locally (same as `run.py`); repos are
 cloned on demand and cleaned up when the script finishes.
 
 Alongside the JSON output, a markdown summary (`.md`, same basename) is
-also written with an overall metrics table and a by-paper breakdown table.
+also written with an overall metrics table and a by-paper breakdown table,
+including run-level stats (duration, tool calls, tokens, cost) rolled up
+from each prediction's `process_metrics`. Cost prefers the SDK-reported
+real `total_cost_usd` when present, and otherwise falls back to an estimate
+computed from logged token usage x published Anthropic pricing (see
+`ANTHROPIC_PRICING_USD_PER_MTOK`) - this covers planner/resolver runs, which
+call the Anthropic Messages API directly and never get a real cost for free.
 
 Usage:
     python -m src.evals.evaluate [--predictions PATH] [--annotations PATH] [--output PATH]
@@ -62,6 +68,95 @@ DEFAULT_OUTPUT_PATH = os.path.join(
 )
 
 NOT_APPLICABLE = "not_applicable"
+
+# Published API pricing (USD per million tokens), standard/global tier,
+# non-batch. Anthropic: https://platform.claude.com/docs/en/about-claude/pricing
+# (checked 2026-09-06). `cache_write` uses the 1h-TTL rate because our own
+# planner/resolver callers (`agentic_localization/planner.py`,
+# `agentic_localization/resolver.py`) both request `cache_control={"ttl": "1h"}`.
+# OpenAI: https://developers.openai.com/api/docs/pricing (checked 2026-09-06).
+# GPT-5.6 Sol's listed $4/$20 is promotional at least through 2026-11-21.
+ANTHROPIC_PRICING_USD_PER_MTOK: dict[str, dict[str, float]] = {
+    "claude-sonnet-4-5-20250929": {
+        "input": 3.00,
+        "output": 15.00,
+        "cache_write": 6.00,
+        "cache_read": 0.30,
+    },
+    "claude-sonnet-5": {
+        "input": 2.00,
+        "output": 10.00,
+        "cache_write": 4.00,
+        "cache_read": 0.20,
+    },
+    "claude-opus-5": {
+        "input": 5.00,
+        "output": 25.00,
+        "cache_write": 10.00,
+        "cache_read": 0.50,
+    },
+    "gpt-5.6-sol": {
+        "input": 4.00,
+        "output": 20.00,
+        "cache_write": 5.00,
+        "cache_read": 0.40,
+    },
+    "gpt-5.6-terra": {
+        "input": 2.00,
+        "output": 12.00,
+        "cache_write": 2.50,
+        "cache_read": 0.20,
+    },
+}
+
+
+def _token_cost_usd(usage: dict | None, model: str | None) -> float | None:
+    """USD cost for one `usage` dict (input/output/cache tokens) billed at
+    `model`'s published rate. `None` when usage or model isn't usable."""
+    if not isinstance(usage, dict) or not model:
+        return None
+    rates = ANTHROPIC_PRICING_USD_PER_MTOK.get(model)
+    if rates is None:
+        return None
+    input_tokens = usage.get("input_tokens") or 0
+    output_tokens = usage.get("output_tokens") or 0
+    cache_write_tokens = usage.get("cache_creation_input_tokens") or 0
+    cache_read_tokens = usage.get("cache_read_input_tokens") or 0
+    return (
+        input_tokens * rates["input"]
+        + output_tokens * rates["output"]
+        + cache_write_tokens * rates["cache_write"]
+        + cache_read_tokens * rates["cache_read"]
+    ) / 1_000_000
+
+
+def estimate_cost_usd(process_metrics: dict) -> float | None:
+    """Best-effort USD cost for one prediction's LLM call(s), computed from
+    logged token usage x published Anthropic pricing. This is a fallback for
+    records that never got a real `total_cost_usd`: the planner/resolver call
+    the Anthropic Messages API directly (not the Claude Code SDK), so there
+    is no SDK-reported cost to read, only raw `usage` token counts.
+
+    Sums the planner's usage (`usage` + `model`) and, for planner+resolver
+    pipelines, the resolver's own usage (`resolver_usage` + `resolve_model`,
+    which can be a different model). Returns `None` only when neither leg
+    produced a usable cost (no guessing)."""
+    planner_cost = _token_cost_usd(process_metrics.get("usage"), process_metrics.get("model"))
+    resolver_cost = _token_cost_usd(process_metrics.get("resolver_usage"), process_metrics.get("resolve_model"))
+    if planner_cost is None and resolver_cost is None:
+        return None
+    return (planner_cost or 0.0) + (resolver_cost or 0.0)
+
+
+def resolve_cost_usd(process_metrics: dict) -> tuple[float | None, bool]:
+    """Returns `(cost_usd, is_estimated)`. Prefers the SDK-reported real
+    `total_cost_usd` (from Claude-Code-mediated calls); falls back to
+    `estimate_cost_usd` for calls that only logged token usage."""
+    real_cost = process_metrics.get("total_cost_usd")
+    if isinstance(real_cost, (int, float)):
+        return float(real_cost), False
+    estimated = estimate_cost_usd(process_metrics)
+    return estimated, estimated is not None
 
 
 def get_predicted_snippets(prediction: dict | None) -> list[dict]:
@@ -369,10 +464,17 @@ def _accuracy_over_applicable(values: list[bool | str]) -> tuple[float | None, i
 
 
 def _rollup_run_stats(predictions: list[dict]) -> dict:
-    """Aggregate timing, tool use, and token/cost fields from run.py records."""
+    """Aggregate timing, tool use, and token/cost fields from run.py records.
+
+    Cost is reported as `total_cost_usd` (real SDK-reported cost, when
+    present) plus `total_cost_usd_estimated` (computed from token usage x
+    published pricing, for records where the SDK never reported a real
+    cost - see `resolve_cost_usd`). `total_cost_usd_combined` sums whichever
+    is available per-record, so a run mixing both keeps behaving sanely."""
     durations: list[float] = []
     tool_calls: list[int] = []
-    costs: list[float] = []
+    real_costs: list[float] = []
+    estimated_costs: list[float] = []
     input_tokens: list[int] = []
     output_tokens: list[int] = []
 
@@ -384,22 +486,36 @@ def _rollup_run_stats(predictions: list[dict]) -> dict:
             continue
         if isinstance(pm.get("num_tool_calls"), int):
             tool_calls.append(pm["num_tool_calls"])
-        if isinstance(pm.get("total_cost_usd"), (int, float)):
-            costs.append(float(pm["total_cost_usd"]))
+        cost, is_estimated = resolve_cost_usd(pm)
+        if cost is not None:
+            (estimated_costs if is_estimated else real_costs).append(cost)
+        # Sum planner + resolver usage (two-agent pipelines log the resolver's
+        # tokens separately under `resolver_usage`, possibly a different model).
         usage = pm.get("usage")
-        if isinstance(usage, dict):
-            if isinstance(usage.get("input_tokens"), int):
-                input_tokens.append(usage["input_tokens"])
-            if isinstance(usage.get("output_tokens"), int):
-                output_tokens.append(usage["output_tokens"])
+        resolver_usage = pm.get("resolver_usage")
+        record_input = record_output = 0
+        has_usage = False
+        for u in (usage, resolver_usage):
+            if isinstance(u, dict):
+                has_usage = True
+                record_input += u.get("input_tokens") or 0
+                record_output += u.get("output_tokens") or 0
+        if has_usage:
+            input_tokens.append(record_input)
+            output_tokens.append(record_output)
 
     def _mean(vals: list[float | int]) -> float | None:
         return sum(vals) / len(vals) if vals else None
 
+    combined_costs = real_costs + estimated_costs
     return {
         "mean_duration_seconds": _mean(durations),
         "mean_num_tool_calls": _mean(tool_calls),
-        "total_cost_usd": sum(costs) if costs else None,
+        "total_cost_usd": sum(real_costs) if real_costs else None,
+        "total_cost_usd_estimated": sum(estimated_costs) if estimated_costs else None,
+        "total_cost_usd_combined": sum(combined_costs) if combined_costs else None,
+        "num_records_with_real_cost": len(real_costs),
+        "num_records_with_estimated_cost": len(estimated_costs),
         "mean_input_tokens": _mean(input_tokens),
         "mean_output_tokens": _mean(output_tokens),
         "num_records": len(predictions),
@@ -569,12 +685,19 @@ def render_markdown_summary(summary: dict, json_filename: str) -> str:
         if isinstance(mean_tools, (int, float))
         else "| Mean tool calls | N/A |"
     )
-    total_cost = run_stats.get("total_cost_usd")
-    lines.append(
-        f"| Total cost (USD) | {total_cost:.4f} |"
-        if isinstance(total_cost, (int, float))
-        else "| Total cost (USD) | N/A |"
-    )
+    total_cost_combined = run_stats.get("total_cost_usd_combined")
+    num_real = run_stats.get("num_records_with_real_cost") or 0
+    num_estimated = run_stats.get("num_records_with_estimated_cost") or 0
+    if isinstance(total_cost_combined, (int, float)):
+        if num_estimated and num_real:
+            cost_str = f"${total_cost_combined:.4f} ({num_real} real + {num_estimated} estimated from token usage)"
+        elif num_estimated:
+            cost_str = f"${total_cost_combined:.4f} (estimated from token usage x published pricing)"
+        else:
+            cost_str = f"${total_cost_combined:.4f}"
+    else:
+        cost_str = "N/A"
+    lines.append(f"| Total cost (USD) | {cost_str} |")
     mean_in = run_stats.get("mean_input_tokens")
     mean_out = run_stats.get("mean_output_tokens")
     lines.append(
