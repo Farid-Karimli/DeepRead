@@ -15,7 +15,7 @@ Results for `sonnet5-memory-paper1-metrics.json`.
 | Method accuracy (given applicable) | 42.86% (3/7) |
 | Mean duration (s) | 78.48 |
 | Mean tool calls | 12.83 |
-| Total cost (USD) | 4.2830 |
+| Total cost (USD) | $4.2830 |
 | Mean input tokens | 154 |
 | Mean output tokens | 3932 |
 

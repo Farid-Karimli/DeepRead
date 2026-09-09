@@ -255,22 +255,8 @@ def build_single_content_to_code_mapping_prompt(
             empty list.
         """
 
-def build_planner_prompt(
-    content: str,
-    context: str,
-    repo_map_blob: str,
-    max_candidates: int = 5,
-    memory_hints: list[dict] | None = None,
-):
-    """Agent 1 of the two-agent localization pipeline.
-
-    The planner never touches the repository. It gets a serialized repo map and
-    picks files and anchor symbols; a resolver pins the exact span afterwards.
-    Anchors must be copied verbatim from the map so they can be looked up in the
-    symbol table rather than searched for.
-    """
-    memory_section = build_memory_hint_section(memory_hints)
-    return f"""
+def _planner_intro() -> str:
+    return """
         Locate where a piece of content from a scientific paper is implemented in its
         code repository, OR determine that no such code exists.
 
@@ -278,7 +264,14 @@ def build_planner_prompt(
         every file, its role, and every class and function with its line range. Work
         from the map alone. This is deliberate — the map already contains the structure
         you would otherwise spend many tool calls discovering.
+    """
 
+
+def _planner_claim_block(
+    content: str, context: str, memory_hints: list[dict] | None
+) -> str:
+    memory_section = build_memory_hint_section(memory_hints)
+    return f"""
         ## Content ##
         {content}
         ## End Content ##
@@ -288,11 +281,19 @@ def build_planner_prompt(
         ## End Context ##
 
         {memory_section}
+    """
 
+
+def _planner_map_block(repo_map_blob: str) -> str:
+    return f"""
         ## Repository Map ##
         {repo_map_blob}
         ## End Repository Map ##
+    """
 
+
+def _planner_tail(max_candidates: int) -> str:
+    return f"""
         ## Important ##
         Papers frequently describe methods, components, or results that are NOT present in
         their associated repository — code is omitted, lives elsewhere, or was never released.
@@ -358,6 +359,42 @@ def build_planner_prompt(
         When the verdict is "not_implemented" or "not_applicable", "candidates" must be an
         empty list.
     """
+
+
+def build_planner_openai_prefix(repo_map_blob: str, max_candidates: int = 5) -> str:
+    """Stable GPT planner prefix (instructions + repo map) for prompt caching."""
+    return _planner_intro() + _planner_map_block(repo_map_blob) + _planner_tail(max_candidates)
+
+
+def build_planner_openai_user(
+    content: str,
+    context: str,
+    memory_hints: list[dict] | None = None,
+) -> str:
+    return _planner_claim_block(content, context, memory_hints)
+
+
+def build_planner_prompt(
+    content: str,
+    context: str,
+    repo_map_blob: str,
+    max_candidates: int = 5,
+    memory_hints: list[dict] | None = None,
+):
+    """Agent 1 of the two-agent localization pipeline.
+
+    The planner never touches the repository. It gets a serialized repo map and
+    picks files and anchor symbols; a resolver pins the exact span afterwards.
+    Anchors must be copied verbatim from the map so they can be looked up in the
+    symbol table rather than searched for.
+    """
+    return (
+        _planner_intro()
+        + _planner_claim_block(content, context, memory_hints)
+        + _planner_map_block(repo_map_blob)
+        + _planner_tail(max_candidates)
+    )
+
 
 def build_resolver_menu_prompt(
     content: str,

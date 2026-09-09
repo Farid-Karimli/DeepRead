@@ -15,7 +15,7 @@ Results for `planner-only-metrics.json`.
 | Method accuracy (given applicable) | 61.76% (21/34) |
 | Mean duration (s) | 38.45 |
 | Mean tool calls | 0.00 |
-| Total cost (USD) | N/A |
+| Total cost (USD) | $1.5211 (estimated from token usage x published pricing) |
 | Mean input tokens | 7022 |
 | Mean output tokens | 474 |
 

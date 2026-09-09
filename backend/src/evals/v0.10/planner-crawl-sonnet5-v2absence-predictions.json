@@ -1,0 +1,1092 @@
+[
+  {
+    "paper_id": "t2i_adapter_learning_adapters_to_dig_out_more_controllable_ability_for_text_to_image_diffusion_models",
+    "annotation_id": "cb178e91",
+    "claim_text": "In our experiment, we also find that introducing time embedding into the adapter is helpful for enhancing the guidance ability. However, this design requires the adapter participating in each iteration, violating our motivation of simple and small. Therefore, we hope to rectify this weakness by suitable training strategies.",
+    "section_ref": "3.4 Model Optimization",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This passage is a discussion of an experimental finding and design rationale (ablation discussion in the paper's Model Optimization section) rather than a concrete algorithm or computation. It describes an alternative design (adding time embedding to the adapter) that was considered but explicitly NOT adopted due to violating the 'simple and small' design goal, and states future work ('we hope to rectify this weakness'). Since this design was not adopted, there's no expectation of finding time-embedding-in-adapter code in the released adapter implementation (Adapter/models/adapters.py). Checking the adapter model file's likely content, it would implement the actual final adapter design without time embeddings, since the paper explicitly discarded that approach. This is a discussion/motivation statement about a design not used in the final method, so it does not map to code.",
+      "verdict": "not_applicable",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 0,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 5.737,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 20,
+      "minimal_view_chars": 2266,
+      "minimal_view_est_tokens": 566,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 287,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3379
+      },
+      "planner_generate_duration_s": 5.007
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 5.737155125010759
+  },
+  {
+    "paper_id": "t2i_adapter_learning_adapters_to_dig_out_more_controllable_ability_for_text_to_image_diffusion_models",
+    "annotation_id": "b48851fa",
+    "claim_text": "To strengthen the training of adapter, non-uniform sampling is adopted to increase the probability of t falling in the early sampling stage. Here, we utilize the cubic function (i.e., $t=(1-(\\frac{t}{T})^{3})\\times T,\\ t\\in U(0,T)$) as the distribution of $t$.",
+    "section_ref": "3.4 Model Optimization",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "train_sketch.py",
+        "line_range": [
+          673,
+          676
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "Investigation confirmed the exact cubic non-uniform timestep sampling formula from the paper is implemented in train_sketch.py within the main training loop (function main(args), defined at line 383). Specifically, lines 673-675 contain: 'timesteps = torch.rand((bsz,), device=latents.device)' followed by 'timesteps = (1 - timesteps**3) * noise_scheduler.config.num_train_timesteps' and 'timesteps = timesteps.long()', directly preceded by the comment '# Cubic sampling to sample a random timestep for each image'. This matches the paper's t=(1-(t/T)^3)*T formula precisely (equivalent since t~U(0,1) here maps to t~U(0,T) after scaling by num_train_timesteps). However, lookup_symbol could not resolve 'main' or the file itself as an indexed symbol in the repo map (the map only lists imports for this file, per the planner's note), so no qualifying symbol/span exists in the available symbol index to cite precisely.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "train_sketch.py",
+          "anchor_symbol": "",
+          "confidence": "medium",
+          "reason": "Training script for the adapter likely contains the timestep sampling logic (including any non-uniform/cubic distribution) used during the diffusion training loop, though no specific function symbol is listed in the map."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 10,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 31.278,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 20,
+      "minimal_view_chars": 2266,
+      "minimal_view_est_tokens": 566,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 454,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3393
+      },
+      "planner_generate_duration_s": 5.898,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 25.365,
+      "resolver_usage": {
+        "input_tokens": 5616,
+        "output_tokens": 2069,
+        "cache_creation_input_tokens": 5413,
+        "cache_read_input_tokens": 27789
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 31.278023749997374
+  },
+  {
+    "paper_id": "lico_explainable_models_with_language_image_consistency",
+    "annotation_id": "28e9bccb",
+    "claim_text": "Specifically, for the ImageNet experiments, we utilize ResNet-50 as the image classifier [42]. In doing so, the convolutional layers preceding the final linear layer constitute the image encoder of LICO.",
+    "section_ref": "4.2 Implementation Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes using ResNet-50 as the image encoder for ImageNet experiments. The repository map shows main.py importing 'models.resnet_Prompt', which would be the natural place for a ResNet-based image encoder, but this file is not listed anywhere in the provided map (only wideresnet_prompt.py, text_encoder.py, and the clip submodule are shown under models/). Since the map doesn't expose a resnet_Prompt.py or any ResNet-50 architecture definition, I cannot point to an actual symbol implementing this specific ImageNet/ResNet-50 image encoder. The only architecture explicitly represented is a WideResNet variant for CIFAR10, which doesn't match the ResNet-50/ImageNet claim.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 10,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 7.798,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 13,
+      "minimal_view_chars": 1357,
+      "minimal_view_est_tokens": 339,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 666,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3021
+      },
+      "planner_generate_duration_s": 7.777,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 25.365,
+      "resolver_usage": {
+        "input_tokens": 5616,
+        "output_tokens": 2069,
+        "cache_creation_input_tokens": 5413,
+        "cache_read_input_tokens": 27789
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 7.798126834008144
+  },
+  {
+    "paper_id": "electra_pre_training_text_encoders_as_discriminators_rather_than_generators",
+    "annotation_id": "b1724109",
+    "claim_text": "We also explored training the generator adversarially as in a GAN, using reinforcement learning to accommodate the discrete operations of sampling from the generator. See Appendix F for details.",
+    "section_ref": "3.2 Model Extensions",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content explicitly says this was an explored extension described in Appendix F, described as adversarial training with RL for the generator - explicitly noted as an experiment that did not make it into the main method (ELECTRA uses maximum likelihood training instead, per the paper). The repository implements the main ELECTRA training procedure (pretrain/pretrain_helpers.py, run_pretraining.py) but does not implement the GAN-style adversarial/RL training variant, which the paper explicitly states was explored but not adopted (worse results). There is no trainer or script in the map suggesting RL-based adversarial training of the generator - no policy gradient, no reward, no GAN discriminator loss variant. Searching the map, there's no indication of REINFORCE/RL-related code for training the generator adversarially. Thus this specific extension is not implemented in the released code.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 10,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 5.0,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 33,
+      "minimal_view_chars": 4969,
+      "minimal_view_est_tokens": 1242,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 303,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4402
+      },
+      "planner_generate_duration_s": 4.97,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 25.365,
+      "resolver_usage": {
+        "input_tokens": 5616,
+        "output_tokens": 2069,
+        "cache_creation_input_tokens": 5413,
+        "cache_read_input_tokens": 27789
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 4.999880957999267
+  },
+  {
+    "paper_id": "electra_pre_training_text_encoders_as_discriminators_rather_than_generators",
+    "annotation_id": "d50dc705",
+    "claim_text": "We experiment with instead using the following two-stage training procedure: 1. Train only the generator with $\\mathcal{L}_{\\text{MLM}}$ for $n$ steps. 2. Initialize the weights of the discriminator with the weights of the generator. Then train the discriminator with $\\mathcal{L}_{\\text{Disc}}$ for $n$ steps, keeping the generator\u2019s weights frozen.",
+    "section_ref": "3.2 Model Extensions",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes an ablation experiment (Section 3.2, \"Model Extensions\") where the generator and discriminator are trained sequentially in two stages rather than jointly. The repository's pretraining code (run_pretraining.py, pretrain/pretrain_data.py, pretrain/pretrain_helpers.py) implements the standard joint training of generator and discriminator with the combined MLM + discriminator loss (as described elsewhere in the paper), but there is no visible function, flag, or class in the map that handles a staged training loop (train generator for n steps, then freeze it and initialize/train the discriminator for n steps). No config flag or trainer function name suggests this staged procedure is present; configure_pretraining.py exposes standard hyperparameters but nothing resembling a two-stage schedule. This matches the common case where an ablation study mentioned in the paper was not included in the released training code.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 10,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 10.075,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 33,
+      "minimal_view_chars": 4969,
+      "minimal_view_est_tokens": 1242,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 839,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4481
+      },
+      "planner_generate_duration_s": 10.055,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 25.365,
+      "resolver_usage": {
+        "input_tokens": 5616,
+        "output_tokens": 2069,
+        "cache_creation_input_tokens": 5413,
+        "cache_read_input_tokens": 27789
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 10.07472816700465
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "ed8262a1",
+    "claim_text": "In this section we investigate how our approach quantitatively compares to existing models for generative image synthesis. In particular, we assess the performance of our model in terms of FID and compare to a variety of established models (GANs, VAEs, Flows, AR, Hybrid).",
+    "section_ref": "4.4 Benchmarking Image Synthesis Results",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes a qualitative/quantitative comparison narrative (Section 4.4 'Benchmarking Image Synthesis Results') comparing FID scores against other generative model families (GANs, VAEs, Flows, AR, Hybrid). This is a results/discussion section reporting benchmark comparisons rather than describing a specific algorithm or computation implemented in code. The repository map shows no dedicated FID computation script or evaluation module (no fid.py, no benchmarking module) \u2014 sample_fast.py and make_samples.py generate samples but do not implement the comparative benchmarking or FID metric itself. This type of content (a comparative results narrative) does not map to a specific code artifact.",
+      "verdict": "not_applicable",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 10,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 13.444,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 42,
+      "minimal_view_chars": 4570,
+      "minimal_view_est_tokens": 1142,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 651,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4400
+      },
+      "planner_generate_duration_s": 8.397,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 25.365,
+      "resolver_usage": {
+        "input_tokens": 5616,
+        "output_tokens": 2069,
+        "cache_creation_input_tokens": 5413,
+        "cache_read_input_tokens": 27789
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 13.444125082984101
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "8a1aea79",
+    "claim_text": "More specifically, we replace the $L_2$ loss used in [72] for $\\mathcal{L}_{\\text{rec}}$ by a perceptual loss and introduce an adversarial training procedure with a patch-based discriminator $D$ [28] that aims to differentiate between real and reconstructed images.",
+    "section_ref": "3.1 Learning an Effective Codebook of Image Constituents for Use in Transformers (Learning a Perceptually Rich Codebook)",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          78,
+          87
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "The content describes the VQGAN loss formulation: replacing the L2 reconstruction loss with a perceptual loss and adding an adversarial training procedure using a patch-based discriminator D that distinguishes real from reconstructed images. I inspected taming/modules/losses/vqperceptual.py and confirmed the class VQLPIPSWithDiscriminator: its __init__ instantiates self.perceptual_loss = LPIPS().eval() (perceptual loss) and self.discriminator = NLayerDiscriminator(...) (patch-based discriminator). Its forward() computes rec_loss = |inputs-reconstructions| + perceptual_weight * p_loss (replacing plain L2 with perceptual loss) and, for optimizer_idx==0, computes logits_fake = self.discriminator(reconstructions) and g_loss = -mean(logits_fake), i.e., the adversarial generator loss against the patch discriminator; for optimizer_idx==1 it computes the discriminator's real/fake loss (hinge_d_loss/vanilla_d_loss) using logits_real and logits_fake, i.e., training D to differentiate real vs reconstructed images. I also inspected taming/modules/discriminator/model.py and confirmed NLayerDiscriminator is explicitly documented as 'Defines a PatchGAN discriminator as in Pix2Pix', matching 'patch-based discriminator D [28]' from the paper. Although lookup_symbol did not resolve these exact qualified names in the indexed repo map (likely due to indexing granularity), I directly verified the class definitions and logic via read_lines, confirming genuine, complete implementation of the described loss modification.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "Combines LPIPS perceptual loss with a patch-based discriminator for adversarial training, replacing L2 reconstruction loss as described."
+        },
+        {
+          "filepath": "taming/modules/discriminator/model.py",
+          "anchor_symbol": "",
+          "confidence": "high",
+          "reason": "Implements the patch-based discriminator D used for adversarial training against reconstructed images."
+        },
+        {
+          "filepath": "taming/modules/losses/lpips.py",
+          "anchor_symbol": "",
+          "confidence": "medium",
+          "reason": "Implements the perceptual loss replacing the L2 loss for reconstruction."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 14,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 37.746,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 42,
+      "minimal_view_chars": 4570,
+      "minimal_view_est_tokens": 1142,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 443,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4445
+      },
+      "planner_generate_duration_s": 4.874,
+      "resolver_tool_turns": 8,
+      "resolver_llm_duration_s": 32.85,
+      "resolver_usage": {
+        "input_tokens": 8836,
+        "output_tokens": 3125,
+        "cache_creation_input_tokens": 8481,
+        "cache_read_input_tokens": 39505
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 37.74672495899722
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "de44c413",
+    "claim_text": "where we compute the adaptive weight $\\lambda$ according to $\\lambda=\\frac{\\nabla_{G_{L}}[\\mathcal{L}_{\\text{rec}}]}{\\nabla_{G_{L}}[\\mathcal{L}_{\\text{GAN}}]+\\delta}$ (7) where $\\mathcal{L}_{\\text{rec}}$ is the perceptual reconstruction loss [81], $\\nabla_{G_{L}}[\\cdot]$ denotes the gradient of its input w.r.t. the last layer $L$ of the decoder, and $\\delta=10^{-6}$ is used for numerical stability.",
+    "section_ref": "3.1 Learning an Effective Codebook of Image Constituents for Use in Transformers (Learning a Perceptually Rich Codebook)",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          63,
+          74
+        ]
+      },
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          107,
+          107
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "Direct reading of taming/modules/losses/vqperceptual.py confirms the paper's formula \u03bb = \u2207_{G_L}[L_rec] / (\u2207_{G_L}[L_GAN] + \u03b4) is implemented in the VQLPIPSWithDiscriminator.calculate_adaptive_weight method (lines 63-73). It computes nll_grads and g_grads as torch.autograd.grad of nll_loss (reconstruction/perceptual loss, L_rec) and g_loss (GAN generator loss, L_GAN) with respect to last_layer (the decoder's last layer, G_L), then returns torch.norm(nll_grads) / (torch.norm(g_grads) + 1e-4) \u2014 matching the paper's ratio-of-gradient-norms formula (the code uses 1e-4 instead of the paper's stated 1e-6, a minor constant discrepancy but the same formula). This method is invoked in forward() at line 101 (d_weight = self.calculate_adaptive_weight(nll_loss, g_loss, last_layer=last_layer)) during the generator optimizer step, exactly matching the described usage in Section 3.1. lookup_symbol could not resolve the qualified name because this file's internal classes/methods are not enumerated in the repo map, but read_lines confirms the class VQLPIPSWithDiscriminator (line 34) and method calculate_adaptive_weight (line 63) exist and implement the formula precisely.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "anchor_symbol": "",
+          "confidence": "medium",
+          "reason": "This loss file combines LPIPS perceptual reconstruction loss with the discriminator (GAN) loss, the exact components needed to compute the adaptive weight \u03bb = \u2207L_rec / (\u2207L_GAN + \u03b4) described in the paper, though the map does not expose the specific method name."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 7,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 59.767,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 42,
+      "minimal_view_chars": 4570,
+      "minimal_view_est_tokens": 1142,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1573,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4562
+      },
+      "planner_generate_duration_s": 17.825,
+      "resolver_tool_turns": 7,
+      "resolver_llm_duration_s": 27.481,
+      "resolver_usage": {
+        "input_tokens": 6473,
+        "output_tokens": 2124,
+        "cache_creation_input_tokens": 6141,
+        "cache_read_input_tokens": 25648
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 59.767479499976616
+  },
+  {
+    "paper_id": "generative_causal_explanations_of_black_box_classifiers",
+    "annotation_id": "8a44a864",
+    "claim_text": "Algorithm 1 Principled procedure for selecting (K, L, \u03bb). 1: Initialize K, L, \u03bb = 0. Optimizing only D, increase L until objective plateaus. 2: repeat increment K and decrement L. Increase \u03bb until D approaches value from Step 1. 3: until C reaches plateau. Use (K, L, \u03bb) from immediately before plateau was reached.",
+    "section_ref": "3.4 Training procedure (Algorithm 1)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "Algorithm 1 describes a manual/principled procedure for selecting hyperparameters (K, L, lambda) by iteratively training GCE models and observing objective/causal effect plateaus. This is a meta-procedure for hyperparameter search rather than a specific computational function. The repository's core GCE class (GCE.py) is the most likely place such logic would live, but the map shows no functions/classes for GCE.py that correspond to an automated sweep over K, L, lambda with plateau detection \u2014 none of the demo/make_fig scripts show this loop either; they appear to run GCE with fixed hyperparameters. There is no clear anchor symbol implementing this iterative hyperparameter selection procedure, so it appears to be a manually-followed guideline rather than an implemented algorithm.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 7,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 13.878,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 27,
+      "minimal_view_chars": 2593,
+      "minimal_view_est_tokens": 648,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1055,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3544
+      },
+      "planner_generate_duration_s": 13.859,
+      "resolver_tool_turns": 7,
+      "resolver_llm_duration_s": 27.481,
+      "resolver_usage": {
+        "input_tokens": 6473,
+        "output_tokens": 2124,
+        "cache_creation_input_tokens": 6141,
+        "cache_read_input_tokens": 25648
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 13.87811345900991
+  },
+  {
+    "paper_id": "generative_causal_explanations_of_black_box_classifiers",
+    "annotation_id": "0aece0f6",
+    "claim_text": "To properly navigate this trade-off it is instructive to view (3) as a constrained problem [64] in which C is maximized subject to an upper bound on D. Algorithm 1 provides a principled method for parameter selection based on this idea.",
+    "section_ref": "3.4 Training procedure",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes Algorithm 1, a procedure for selecting a trade-off parameter (lambda) by maximizing causal effect C subject to an upper bound on a distortion/loss term D \u2014 i.e., a parameter-selection/training-loop algorithm central to the GCE framework. The most likely implementation location is GCE.py, the main class file that ties together causaleffect.py (computes C) and loss_functions.py (computes D) and would contain the training/parameter-selection logic (Algorithm 1) referenced in Section 3.4. However, the repository map for GCE.py does not expose any class or function symbols, so I cannot point to a specific method that performs this selection without inventing a name. Given the anchor rules, if no symbol is listed for the correct file, the anchor should be empty, but since I cannot verify the specific selection logic exists at all (no visible symbol confirms it), I mark this as not_implemented rather than speculate on an unverified symbol.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 7,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 13.328,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 27,
+      "minimal_view_chars": 2593,
+      "minimal_view_est_tokens": 648,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1117,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3482
+      },
+      "planner_generate_duration_s": 13.311,
+      "resolver_tool_turns": 7,
+      "resolver_llm_duration_s": 27.481,
+      "resolver_usage": {
+        "input_tokens": 6473,
+        "output_tokens": 2124,
+        "cache_creation_input_tokens": 6141,
+        "cache_read_input_tokens": 25648
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 13.328376749996096
+  },
+  {
+    "paper_id": "exacerbating_algorithmic_bias_through_fairness_attacks",
+    "annotation_id": "2f3df031",
+    "claim_text": "By combining the above constraint with the original classification loss and maximizing it, the attacker can harm both fairness and accuracy at the same time via a regularization term, \u03bb, that controls the trade-off between these two terms.",
+    "section_ref": "Poisoning Attacks against Fairness: Influence Attack on Fairness",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The described content (combining the fairness covariance constraint with the original classification loss and maximizing it to jointly harm accuracy and fairness) is implemented in the SmoothHinge model's hard_adv_loss method in Fairness_attack/influence/influence/smooth_hinge.py. That method computes the classification hinge loss (smooth_hinge_loss over the margin) and adds/combines it with a covariance term ('prod') between the sensitive attribute and the model's sensitive-feature logits, then reduces to a scalar adversarial_loss = mean(classification_loss) + |mean(covariance_term)|, matching the paper's description of combining the classification loss with the fairness constraint under a single attacker objective. The planner's originally proposed files (iterative_attack.py, run_gradient_em_attack.py) only orchestrate the attack loop and do not contain this specific loss-combination logic; the actual loss computation lives in smooth_hinge.py, which I located via search_code and confirmed via read_lines. Although lookup_symbol did not resolve qualified names for functions in these files (suggesting the tool's symbol index does not cover this particular file), the source code was directly read and confirms the described mechanism.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "Fairness_attack/iterative_attack.py",
+          "anchor_symbol": "",
+          "confidence": "low",
+          "reason": "This file implements the iterative poisoning attack logic (uses cvxpy/tensorflow for gradient-based optimization) which would compute and combine the classification loss with the fairness covariance term controlled by \u03bb, though no specific function symbols are listed in the map."
+        },
+        {
+          "filepath": "Fairness_attack/run_gradient_em_attack.py",
+          "anchor_symbol": "",
+          "confidence": "low",
+          "reason": "This script orchestrates the gradient-based (influence) attack experiments, likely calling the combined loss/fairness trade-off logic described in the paper, though no specific symbols are exposed in the map."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 22,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 69.883,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 13,
+      "minimal_view_chars": 1598,
+      "minimal_view_est_tokens": 399,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1470,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3043
+      },
+      "planner_generate_duration_s": 15.914,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 53.949,
+      "resolver_usage": {
+        "input_tokens": 10823,
+        "output_tokens": 4794,
+        "cache_creation_input_tokens": 10669,
+        "cache_read_input_tokens": 73293
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 69.88360304199159
+  },
+  {
+    "paper_id": "faircal_fairness_calibration_for_face_verification",
+    "annotation_id": "df0950bd",
+    "claim_text": "As is standard for face recognition models, we pre-processed the images by cropping them using a Multi-Task Convolution Neural Network (MTCNN) algorithm. If the algorithm failed to identify a face, the pair was removed from the analysis.",
+    "section_ref": "5 Experimental Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes a preprocessing step (face cropping via MTCNN) applied to images before feature extraction/embedding. The repository map only contains files for calibration methods, bias-mitigation approaches (approaches*.py), a main script, and generic utils. None of these files' summaries or symbols mention image loading, face detection, or cropping - the pipeline apparently starts from already-extracted embeddings/features. There is no dataset or preprocessing script listed in the map that would contain MTCNN logic, suggesting this preprocessing was either done with an external library/script not included in this repo or omitted entirely.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 22,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 5.899,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 8,
+      "minimal_view_chars": 1072,
+      "minimal_view_est_tokens": 268,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 345,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 2889
+      },
+      "planner_generate_duration_s": 5.877,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 53.949,
+      "resolver_usage": {
+        "input_tokens": 10823,
+        "output_tokens": 4794,
+        "cache_creation_input_tokens": 10669,
+        "cache_read_input_tokens": 73293
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 5.899003917002119
+  },
+  {
+    "paper_id": "faircal_fairness_calibration_for_face_verification",
+    "annotation_id": "6b27a17f",
+    "claim_text": "We used three distinct pretrained models: two Inception Resnet models obtained from Esler 2021 (MIT License), one trained on the VGGFace2 dataset and another on the CASIA-Webface dataset, and an ArcFace model obtained from Sharma 2021 (Apache 2.0 license) and trained on the refined version of MS-Celeb-1M.",
+    "section_ref": "5 Experimental Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes which pretrained face-embedding models (Inception ResNet variants, ArcFace) were used to generate features for the experiments. This is a data/embedding-generation detail, not something implemented within the calibration/approaches code shown in the map. The repository map lists only approaches*.py, calibration_methods.py, main.py, and utils.py \u2014 none of which define or load pretrained face-recognition backbones (e.g., facenet-pytorch InceptionResnetV1 or an ArcFace model). There is no model-definition or embedding-extraction file present in this map, so no symbol exists that implements this specific setup. It's likely handled by an external preprocessing step or a script not included in this file map.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 22,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 7.389,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 8,
+      "minimal_view_chars": 1072,
+      "minimal_view_est_tokens": 268,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 557,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 2930
+      },
+      "planner_generate_duration_s": 7.372,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 53.949,
+      "resolver_usage": {
+        "input_tokens": 10823,
+        "output_tokens": 4794,
+        "cache_creation_input_tokens": 10669,
+        "cache_read_input_tokens": 73293
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 7.3893645420030225
+  },
+  {
+    "paper_id": "decaf_generating_fair_synthetic_data_using_causally_aware_generative_networks",
+    "annotation_id": "a7f2da22",
+    "claim_text": "We use the Credit Approval dataset from [40], with graph G as discovered by the causal discovery algorithm FGES [41] using Tetrad [42]. We inject direct bias by decreasing the probability that a sample will have their credit approved based on the chosen A. The credit_approval for this population was synthetically denied (set to 0) with some bias probability \u03b2.",
+    "section_ref": "6.2 Debiasing Credit Approval (synthetic bias injection)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes a specific experimental setup (Credit Approval dataset with FGES-derived causal graph, direct bias injection by denying credit approval with probability \u03b2) used in Section 6.2 of the paper. This is an experiment-specific script/notebook, not part of the core DECAF model, generator, or dataset utility code shown in the map. The repository map only includes decaf/DECAF.py (model), decaf/data.py (generic dataset loader), decaf/logger.py, and setup/version files \u2014 no experiment scripts, notebooks, or dataset-specific bias injection routines for Credit Approval are listed. There is no file or function in the map that performs the described bias injection or loads this specific dataset/graph. Hence this specific experimental procedure is not represented in the mapped repository.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 22,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 6.549,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 9,
+      "minimal_view_chars": 656,
+      "minimal_view_est_tokens": 164,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 460,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 2562
+      },
+      "planner_generate_duration_s": 6.529,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 53.949,
+      "resolver_usage": {
+        "input_tokens": 10823,
+        "output_tokens": 4794,
+        "cache_creation_input_tokens": 10669,
+        "cache_read_input_tokens": 73293
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 6.549457292014267
+  },
+  {
+    "paper_id": "decaf_generating_fair_synthetic_data_using_causally_aware_generative_networks",
+    "annotation_id": "d78b19fd",
+    "claim_text": "We train an MLP using default scikit-learn hyperparameters on the generated dataset to use as our downstream classifier.",
+    "section_ref": "6 Experiments (downstream classifier)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content describes training a downstream MLP classifier using scikit-learn's default hyperparameters as an evaluation step for experiments. This is a downstream evaluation script, likely done in a notebook or experiment script not captured in the repository map. The repo map shows only decaf/DECAF.py (model), data.py (dataset), logger.py, __init__.py, version.py, setup.py \u2014 none of which mention scikit-learn, MLP, or downstream classifier training. There's no evidence of an experiments/evaluation script in the map that would perform this specific downstream classification task.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 22,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 3.84,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 9,
+      "minimal_view_chars": 656,
+      "minimal_view_est_tokens": 164,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 212,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 2474
+      },
+      "planner_generate_duration_s": 3.821,
+      "resolver_tool_turns": 12,
+      "resolver_llm_duration_s": 53.949,
+      "resolver_usage": {
+        "input_tokens": 10823,
+        "output_tokens": 4794,
+        "cache_creation_input_tokens": 10669,
+        "cache_read_input_tokens": 73293
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 3.839935416006483
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "599aacb6",
+    "claim_text": "Finally, contact the multi-head and get the final patch-wise representation Attn_N, which is: Attn_N = Concat(Attn_N1, \u22ef, Attn_Nh) W_N^O (3) where W_N^O \u2208 R^{d_model \u00d7 d_model} is a learnable parameter matrix.",
+    "section_ref": "3.2.1 Dual Attention (Eq. 3)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The Planner pointed to model/attn.py's AttentionLayer as implementing Eq. 3 (Attn_N = Concat(Attn_N1,...,Attn_Nh) W_N^O). Investigation via lookup_symbol/read_lines confirmed AttentionLayer.__init__ defines self.out_projection = nn.Linear(d_values * n_heads, d_model), which structurally matches W_N^O. However, tracing AttentionLayer.forward shows 'values' (from value_projection) is passed into self.inner_attention (DAC_structure.forward), whose body never references the values argument at all -- it only computes attention score matrices (series_patch_size/series_patch_num, i.e. series/prior) via einsum/softmax over queries and keys. A repo-wide search_code for 'out_projection' found only its declaration at attn.py line 67 and no invocation anywhere in the codebase. In DCdetector.forward, the returned series/prior (raw attention maps) are used directly as representations for the contrastive loss, never passed through a concatenation + output-projection step. Therefore the exact computation described by Eq. 3 -- concatenating multi-head outputs and multiplying by a learnable output projection matrix to yield the final patch-wise representation -- is declared (as an unused parameter) but never actually executed in the forward pass. This is dead code, not a genuine implementation of the equation.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "model/attn.py",
+          "anchor_symbol": "",
+          "confidence": "medium",
+          "reason": "This file implements the dual attention mechanism for DCdetector, which includes multi-head concatenation and output projection (W_N^O) as part of the attention layer, though no specific symbol names are listed in the map."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 9,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 61.888,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 32,
+      "minimal_view_chars": 3955,
+      "minimal_view_est_tokens": 988,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1052,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4187
+      },
+      "planner_generate_duration_s": 13.34,
+      "resolver_tool_turns": 7,
+      "resolver_llm_duration_s": 48.526,
+      "resolver_usage": {
+        "input_tokens": 11003,
+        "output_tokens": 4235,
+        "cache_creation_input_tokens": 9726,
+        "cache_read_input_tokens": 31311
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 61.88903558399761
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "aa8405d7",
+    "claim_text": "Finally, contact the multi-head and get the final in-patch representation Attn_P, which is: Attn_P = Concat(Attn_P1, \u22ef, Attn_Ph) W_P^O (6) where W_P^O \u2208 R^{d_model \u00d7 d_model} is a learnable parameter matrix.",
+    "section_ref": "3.2.1 Dual Attention (Eq. 6)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The planner pointed to model/attn.py's AttentionLayer as implementing Eq. 6 (concat multi-head outputs then apply W_P^O projection). Inspection of AttentionLayer.__init__ shows self.out_projection = nn.Linear(d_values*n_heads, d_model), matching the shape of W_P^O, and self.value_projection producing per-head values. However, AttentionLayer.forward computes `values` via value_projection and passes it into DAC_structure.forward (the inner_attention), which completely ignores the values argument and only returns softmax attention matrices (series_patch_size, series_patch_num/prior) \u2014 it never concatenates per-head value outputs nor applies self.out_projection. A repo-wide search confirms out_projection is never invoked anywhere in the codebase. Thus the actual computation described in Eq. 6 (Attn_P = Concat(Attn_P1,...,Attn_Ph) W_P^O) is not executed; the corresponding linear layer is declared but unused dead code, so this equation is not genuinely implemented in the forward pass.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": [
+        {
+          "filepath": "model/attn.py",
+          "anchor_symbol": "",
+          "confidence": "medium",
+          "reason": "This file implements the attention mechanisms (patch-wise and in-patch) for DCdetector, including multi-head attention computation with concatenation and output projection as described in Eq. 6, though the map does not expose specific class/method names."
+        }
+      ]
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 9,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 47.389,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 32,
+      "minimal_view_chars": 3955,
+      "minimal_view_est_tokens": 988,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 1203,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4186
+      },
+      "planner_generate_duration_s": 15.74,
+      "resolver_tool_turns": 6,
+      "resolver_llm_duration_s": 31.614,
+      "resolver_usage": {
+        "input_tokens": 7483,
+        "output_tokens": 2802,
+        "cache_creation_input_tokens": 6617,
+        "cache_read_input_tokens": 20187
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 47.389567958016414
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "4e71e8ab",
+    "claim_text": "We compare our model with the 26 baselines for comprehensive evaluations, including the reconstruction-based model: AutoEncoder, LSTM-VAE, OmniAnomaly, BeatGAN, InterFusion, Anomaly Transformer; the autoregression-based models: VAR, Autoregression, LSTM-RNN, LSTM, CL-MPPCA; the density-estimation models: LOF, MPPCACD, DAGMM; the clustering-based methods: Deep-SVDD, THOC, ITAD; the classic methods: OCSVM, OCSVM-based subsequence clustering (OCSVM*), IForest, IForest-based subsequence clustering (IForest*), Gradient boosting regression (GBRT); the change point detection and time series segmentation methods: BOCPD, U-Time, TS-CP2.",
+    "section_ref": "4 Experiments (Baselines)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The content is a list of baseline methods compared in the experiments section of the paper. This is a description of related/prior work used for comparison, not something the repository itself implements as code (the baseline models themselves are separate external implementations, not part of this codebase). The repository map shows no files for these baseline methods (AutoEncoder, LSTM-VAE, OmniAnomaly, BeatGAN, etc.) - only the DCdetector model and evaluation metrics are present. This is a textual/experimental description listing comparison methods, not a computational component of the proposed method that would be implemented here.",
+      "verdict": "not_applicable",
+      "code_snippets": [],
+      "memory_snapshot": null,
+      "planner_candidates": []
+    },
+    "tool_trace": [],
+    "process_metrics": {
+      "num_tool_calls": 9,
+      "tool_sequence": [],
+      "num_searches": 0,
+      "num_reads": 0,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": null,
+      "first_read_step": null,
+      "search_before_read": null,
+      "duration_s": 3.963,
+      "num_errors": 0,
+      "planner": true,
+      "pipeline_kind": "planner_crawl",
+      "api": "anthropic",
+      "model": "claude-sonnet-5",
+      "repo_map_files": 32,
+      "minimal_view_chars": 3955,
+      "minimal_view_est_tokens": 988,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 215,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4359
+      },
+      "planner_generate_duration_s": 3.945,
+      "resolver_tool_turns": 6,
+      "resolver_llm_duration_s": 31.614,
+      "resolver_usage": {
+        "input_tokens": 7483,
+        "output_tokens": 2802,
+        "cache_creation_input_tokens": 6617,
+        "cache_read_input_tokens": 20187
+      },
+      "resolve_model": "claude-sonnet-5"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 3.9632782919798046
+  }
+]

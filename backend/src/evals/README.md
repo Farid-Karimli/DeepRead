@@ -54,7 +54,37 @@ Since the class/method check reads real source files, it re-clones each
 paper's repo on demand (cleaned up automatically when the script finishes).
 
 Alongside the JSON output, a markdown summary (`.md`, same basename) is also written,
-with an overall metrics table and a by-paper breakdown table.
+with an overall metrics table (including run-level duration / tool calls / tokens / cost,
+rolled up from each prediction's `process_metrics`) and a by-paper breakdown table.
+
+Cost prefers each record's real, SDK-reported `total_cost_usd` (from Claude-Code- or
+Codex-mediated baseline calls). For records that only have `usage` token counts
+(planner/resolver calls, which hit the Anthropic Messages API or OpenAI Responses
+API directly and never get a real cost for free), cost is estimated
+from token usage x published pricing (`ANTHROPIC_PRICING_USD_PER_MTOK` in
+`evaluate.py`, which also covers GPT-5.6) and flagged as "(estimated ...)" in the markdown output. Covers both the
+planner's own tokens (`usage`/`model`) and, for two-agent pipelines, the resolver's
+separately-tracked tokens (`resolver_usage`/`resolve_model`, since the resolver can run a
+different model than the planner).
+
+## Models
+
+`--model` accepts an alias (`sonnet`, `sonnet5`, `opus`, `opus5`, `gpt-sol`,
+`gpt-terra`, `haiku`) or a full model id, resolved once via
+`agentic_localization.utils.resolve_model` (used consistently by the baseline
+dispatcher, `Planner`, and `Resolver`, so the same alias means the same model id
+everywhere). Claude aliases go through the Anthropic API (planner/resolver)
+or Claude Code SDK (baseline); `gpt-*` aliases go through the OpenAI Responses
+API (planner/resolver) or Codex SDK (baseline — `src/baseline_agent.py` switches).
+Add new aliases/pricing in `MODEL_ALIASES` (`agentic_localization/utils.py`)
+and `ANTHROPIC_PRICING_USD_PER_MTOK` (`evaluate.py`).
+
+Newer models can drop request params older ones accepted: Opus 5 rejects `temperature`
+outright (`400: temperature is deprecated for this model`) instead of ignoring it, so
+`planner.py`/`resolver.py` build their Anthropic API call kwargs conditionally via
+`supports_temperature(model_id)` rather than always passing `temperature=0.0`. If a new
+model breaks in a similar way, extend `NO_TEMPERATURE_MODELS` (or add an analogous
+allow/deny set) in `agentic_localization/utils.py`.
 
 ## Observability (W&B Weave)
 

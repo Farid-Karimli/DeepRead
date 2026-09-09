@@ -421,7 +421,7 @@
               ]
             }
           ],
-          "notes": "(1) Get top heads in validation (2) calculate top heads after training probes",
+          "notes": "(1) Get top heads in validation (2) calculate top heads after training probes Study 2 confidence question: \"Getting Top-K heads from an LLM to intervene on\" (ITI, present).",
           "created_at": "2026-07-06T20:46:26.615469",
           "updated_at": "2026-07-09T18:00:11.287277"
         },
@@ -555,10 +555,10 @@
         {
           "annotation_id": "83870c9c",
           "claim_text": "Similar to principal component analysis (PCA), we train a second linear probe $p_{\\theta'}$ on the same training set but with a constraint of $\\theta' \\perp \\theta$ like Roger (2023). While being orthogonal to the first truthful direction, $\\theta'$ is the direction that best separates the two classes, maximizing the informativeness of the visualization.",
-          "section_ref": "",
+          "section_ref": "3.2 Probing for \u201cTruthfulness\u201d: Visualizing the geometry of \u201ctruth\u201d representations",
           "verdict": "not_implemented",
           "locations": [],
-          "notes": "Can't find the second probe in the codebase",
+          "notes": "Can't find the second probe in the codebase Study 2 confidence question: \"Visualizing the Geometry of truth in LLM representations\" (ITI, absent); this sentence is the orthogonal second probe that produces the Figure 2(B) visualization.",
           "created_at": "2026-07-09T18:01:38.652539"
         },
         {
@@ -1070,7 +1070,7 @@
               ]
             }
           ],
-          "notes": "(1) Defining the semantic attribution head with output dimension 2 - since there are 2 roles (2) Use of the classification head in model's forward method (3) Comparing model predictions per role to the actual labels",
+          "notes": "(1) Defining the semantic attribution head with output dimension 2 - since there are 2 roles (2) Use of the classification head in model's forward method (3) Comparing model predictions per role to the actual labels Study 2 confidence question: \"Semantic Attribution Head\" (MATT, present).",
           "created_at": "2026-07-14T16:02:31.887488"
         },
         {
@@ -1079,7 +1079,7 @@
           "section_ref": "3.2. MisFormer: A unified model for fine-grained mistake understanding: Temporal Attribution",
           "verdict": "not_implemented",
           "locations": [],
-          "notes": "There is no record of another head in the repository.",
+          "notes": "There is no record of another head in the repository. Study 2 confidence question: \"The Temporal Attribution Head\" (MATT, absent).",
           "created_at": "2026-07-14T16:03:36.835201"
         },
         {

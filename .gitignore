@@ -74,3 +74,6 @@ DeepRead_Presentation.pptx
 deploycommands.md
 .cursor/settings.json
 .cursor/.cursorrules
+
+# Local analysis scratch (study data lives outside the repo)
+analysis/

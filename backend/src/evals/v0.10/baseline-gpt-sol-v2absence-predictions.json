@@ -1,0 +1,1655 @@
+[
+  {
+    "paper_id": "t2i_adapter_learning_adapters_to_dig_out_more_controllable_ability_for_text_to_image_diffusion_models",
+    "annotation_id": "cb178e91",
+    "claim_text": "In our experiment, we also find that introducing time embedding into the adapter is helpful for enhancing the guidance ability. However, this design requires the adapter participating in each iteration, violating our motivation of simple and small. Therefore, we hope to rectify this weakness by suitable training strategies.",
+    "section_ref": "3.4 Model Optimization",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "Searched the adapter architecture, training loop, and inference path for timestep inputs or time-embedding layers. Adapter/models/adapters.py defines Adapter_XL.forward(x) using only the control signal. train_sketch.py passes sampled timesteps to the frozen UNet but calls the adapter only as adapter(edge). app.py computes adapter features once, and Adapter/Sampling.py reuses those fixed features throughout denoising. The time embeddings in models/unet.py belong to the base diffusion UNet, not the adapter. Thus the experimental time-embedded adapter variant described in the passage is not present.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"pwd && printf '\\\\n-- files --\\\\n' && find . -maxdepth 3 -type f | sort | sed 's#\"'^./##'\"' | head -300\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '-- time/timestep matches --'; rg -n -i \\\"time.?emb|timestep|timesteps|emb.*time|time.*adapter|adapter.*time\\\" . --glob '\"'!*.png'\"' --glob '\"'!*.jpg'\"' || true; printf '%s\\\\n' '-- adapter definitions/calls --'; rg -n \\\"class .*Adapter|Adapter\\\\(|adapter\\\\(|adapter_features|features_adapter|adapter_features|adapter.*feature\\\" . --glob '*.py' --glob '*.yaml' || true\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba Adapter/models/adapters.py | sed -n '1,260p'; printf '\\\\n-- Sampling --\\\\n'; nl -ba Adapter/Sampling.py | sed -n '1,230p'; printf '\\\\n-- train relevant --\\\\n'; nl -ba train_sketch.py | sed -n '520,735p'; printf '\\\\n-- extra API --\\\\n'; nl -ba Adapter/extra_condition/api.py | sed -n '260,340p'; printf '\\\\n-- app --\\\\n'; nl -ba app.py | sed -n '50,100p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 4,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '-- all tracked files --'; git ls-files | sort; printf '%s\\\\n' '-- status/branch/log --'; git status --short --branch; git log --oneline --decorate -12; printf '%s\\\\n' '-- README adapter/time passages --'; rg -n -i \\\"time|iterat|simple|small|train|adapter\\\" README.md configs Adapter train_sketch.py --glob '\"'!*.png'\"' --glob '\"'!*.jpg'\"' | head -250\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 5,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"git branch -a; printf '\\\\n-- grep every local/remote ref for timestep-like code --\\\\n'; for ref in \"'$(git for-each-ref --format='\"'%(refname:short)' refs/heads refs/remotes); do echo \\\"### \"'$ref\"; git grep -n -i -E '\"'time.?emb|timestep.*adapter|adapter.*timestep' \\\"\"'$ref\" -- '\"'*.py' '*.yaml' 2>/dev/null | head -80; done\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 6,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '-- SD adapter files --'; git ls-tree -r --name-only origin/SD | rg -i 'adapter|train|inference|sample|config' | head -250; printf '%s\\\\n' '-- SD adapter definitions/calls --'; git grep -n -E 'class .*Adapter|def forward\\\\(.*Adapter|features_adapter|get_adapter_feature|adapter\\\\(' origin/SD -- '*.py' | head -300\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 7,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '-- origin/SD adapter --'; git show origin/SD:ldm/modules/encoders/adapter.py | nl -ba | sed -n '1,330p'; printf '%s\\\\n' '-- origin/SD canny wrapper --'; git show origin/SD:adapters/t2i_adapters_for_canny.py | nl -ba; printf '%s\\\\n' '-- origin/SD sketch train --'; git show origin/SD:train_sketch.py | nl -ba | sed -n '300,410p'; printf '%s\\\\n' '-- origin/SD DDIM relevant --'; git show origin/SD:ldm/models/diffusion/ddim.py | nl -ba | sed -n '60,235p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 8,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '-- noise schedule refs SD --'; git grep -n -i -E 'noise_schedule|get_time_with_schedule|time schedule|cubic|quad' origin/SD -- '*.py' '*.yaml' '*.md'; printf '%s\\\\n' '-- surrounding ddpm method --'; git grep -n 'def get_time_with_schedule' origin/SD -- '*.py'; f=\"'$(git grep -l '\"'def get_time_with_schedule' origin/SD -- '*.py' | sed 's#\"'^[''^:]*:##'\"' | head -1); test -n \\\"\"'$f\" && git show \"origin/SD:$f\" | nl -ba | sed -n '\"'930,1010p'; printf '%s\\\\n' '-- wrapper configs --'; git grep -n -A12 -B5 'noise_schedule' origin/SD -- '*.yaml' '*.py'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 9,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"git show origin/SD:ldm/models/diffusion/ddpm.py | nl -ba | sed -n '792,830p'; printf '\\\\n-- configuration uses in all SD yaml --\\\\n'; git grep -n -E 'target: adapters\\\\.t2i|noise_schedule:' origin/SD -- 'configs/*.yaml' 'configs/**/*.yaml'; printf '\\\\n-- commits touching schedule method --\\\\n'; git log --all --oneline -S'get_time_with_schedule' -- ldm/models/diffusion/ddpm.py adapters/t2i_adapters_for_canny.py\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 9,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 7,
+      "num_reads": 8,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 1,
+      "search_before_read": false,
+      "duration_s": 59.107,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 57586,
+        "output_tokens": 1515,
+        "cache_creation_input_tokens": 809,
+        "cache_read_input_tokens": 56774,
+        "reasoning_output_tokens": 684,
+        "total_tokens": 58417
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 59.78708633399219
+  },
+  {
+    "paper_id": "t2i_adapter_learning_adapters_to_dig_out_more_controllable_ability_for_text_to_image_diffusion_models",
+    "annotation_id": "b48851fa",
+    "claim_text": "To strengthen the training of adapter, non-uniform sampling is adopted to increase the probability of t falling in the early sampling stage. Here, we utilize the cubic function (i.e., $t=(1-(\\frac{t}{T})^{3})\\times T,\\ t\\in U(0,T)$) as the distribution of $t$.",
+    "section_ref": "3.4 Model Optimization",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "train_sketch.py",
+        "line_range": [
+          673,
+          676
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "The paper describes a concrete timestep-sampling computation. Searching the repository\u2019s training code for timestep, uniform-random, and cubic operations found an exact implementation in the adapter training loop: it draws a uniform value, applies the cubic transformation scaled by the scheduler\u2019s total training timesteps, and converts the result to an integer timestep.",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "timesteps = torch.rand((bsz, ), device=latents.device)\ntimesteps = (1 - timesteps**3) * noise_scheduler.config.num_train_timesteps\ntimesteps = timesteps.long()",
+          "filepath": "train_sketch.py",
+          "start_line": 674,
+          "end_line": 676
+        }
+      ],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"ls -la && find . -maxdepth 3 -type f | sed 's#\"'^./##'\"' | head -200\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"rg -n \\\"cubic|uniform|randint|rand\\\\(|random|timesteps|timestep|num_timesteps|sqrt|pow\\\\(|\\\\*\\\\* ?3|1000\\\" . --glob '\"'!*.png'\"'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba train_sketch.py | sed -n '620,715p'; printf '\\\\n--- training-related files ---\\\\n'; find . -type f \\\\( -name '*.py' -o -name '*.yaml' -o -name '*.yml' -o -name '*.md' \\\\) -print | sort; printf '\\\\n--- exact searches ---\\\\n'; rg -n \\\"Cubic sampling|timesteps = \\\\(1 - timesteps|num_train_timesteps\\\" . --glob '*.py' --glob '*.yaml' --glob '*.md'\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 3,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 3,
+      "num_reads": 2,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 1,
+      "search_before_read": false,
+      "duration_s": 15.581,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 17005,
+        "output_tokens": 309,
+        "cache_creation_input_tokens": 1683,
+        "cache_read_input_tokens": 15319,
+        "reasoning_output_tokens": 76,
+        "total_tokens": 17238
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 15.782824708003318
+  },
+  {
+    "paper_id": "lico_explainable_models_with_language_image_consistency",
+    "annotation_id": "28e9bccb",
+    "claim_text": "Specifically, for the ImageNet experiments, we utilize ResNet-50 as the image classifier [42]. In doing so, the convolutional layers preceding the final linear layer constitute the image encoder of LICO.",
+    "section_ref": "4.2 Implementation Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "Searched the full repository and Git-tracked history for ImageNet, ResNet-50, classifier/backbone, and encoder definitions. main.py imports models.resnet_Prompt.ResNet50_Prompt, but that module is absent and the import is never instantiated; its dataset branches instantiate only WideResNetPrompt for CIFAR-10, CIFAR-100, and SVHN. models/wideresnet_prompt.py implements a CIFAR-oriented WideResNet, while models/clip/model.py contains CLIP's unrelated ModifiedResNet. Thus the claimed ImageNet ResNet-50 classifier and its pre-linear image encoder are not implemented in this repository.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"pwd && printf '\\\\n-- files --\\\\n' && find . -maxdepth 3 -type f | sort | sed 's#\"'^./##'\"' | head -300 && printf '\\\\n-- resnet refs --\\\\n' && rg -n -i \\\"resnet.?50|resnet50|resnet|image_encoder|encoder|backbone|fc\\\\b|classifier\\\" . --glob '\"'!*.ipynb'\"'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '-- models dir --'; ls -la models; printf '%s\\\\n' '-- git status/tree --'; git status --short; git ls-tree -r --name-only HEAD | sort; printf '%s\\\\n' '-- main relevant regions --'; nl -ba main.py | sed -n '1,60p;140,210p;240,365p'; printf '%s\\\\n' '-- README --'; nl -ba README.md | sed -n '1,240p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '-- all refs/branches --'; git branch -a; printf '%s\\\\n' '-- recent history --'; git log --oneline --all --decorate -20; printf '%s\\\\n' '-- all tracked historical paths matching resnet/image --'; git log --all --name-only --pretty=format: | sort -u | rg -i 'resnet|imagenet|model'; printf '%s\\\\n' '-- full source architecture refs --'; rg -n \\\"class |def forward|self\\\\.fc|avg_pool|layer[1-4]|features|classifier\\\" models main.py --glob '*.py'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 4,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '-- dataset and ImageNet mentions --'; rg -n -i \\\"imagenet|image.?net|ilsvrc|resnet50_prompt|ResNet50_Prompt|torchvision\\\\.models|models\\\\.resnet\\\" . --glob '\"'!*.pdf'\"' --glob '\"'!*.jpg'\"'; printf '%s\\\\n' '-- wide resnet implementation --'; nl -ba models/wideresnet_prompt.py | sed -n '75,210p'; printf '%s\\\\n' '-- main remainder --'; nl -ba main.py | sed -n '210,460p'\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 4,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 4,
+      "num_reads": 3,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 1,
+      "search_before_read": false,
+      "duration_s": 23.491,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 26097,
+        "output_tokens": 333,
+        "cache_creation_input_tokens": 4835,
+        "cache_read_input_tokens": 21259,
+        "reasoning_output_tokens": 87,
+        "total_tokens": 26343
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 23.491372666991083
+  },
+  {
+    "paper_id": "electra_pre_training_text_encoders_as_discriminators_rather_than_generators",
+    "annotation_id": "b1724109",
+    "claim_text": "We also explored training the generator adversarially as in a GAN, using reinforcement learning to accommodate the discrete operations of sampling from the generator. See Appendix F for details.",
+    "section_ref": "3.2 Model Extensions",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This describes a concrete adversarial training procedure that should map to code. I inspected the pretraining model and training loop in run_pretraining.py, generator settings in configure_pretraining.py, sampling utilities in pretrain/pretrain_helpers.py, optimizer code in model/optimization.py, repository-wide searches for adversarial/GAN/reinforcement/policy/reward terms, and the Git history. The released generator is trained only with its masked-language-model loss; sampled tokens are wrapped in tf.stop_gradient before being passed to the discriminator, so discriminator feedback cannot train the generator. No policy-gradient, reward, or reinforcement-learning generator objective is present.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"find . -maxdepth 3 -type f | sort && printf '\\\\n--- search ---\\\\n' && grep -RInE \\\"advers|GAN|reinforce|policy|generator_loss|sampled|sampling|stop_gradient|REINFORCE\\\" --exclude-dir=.git .\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba run_pretraining.py | sed -n '1,280p'; printf '\\\\n--- config ---\\\\n'; nl -ba configure_pretraining.py | sed -n '1,180p'; printf '\\\\n--- helper sampling ---\\\\n'; nl -ba pretrain/pretrain_helpers.py | sed -n '130,240p'; printf '\\\\n--- README/config search ---\\\\n'; grep -RInE \\\"generator|electra_objective|electric|uniform_generator|generator_weight|discriminator\\\" --exclude-dir=.git README.md *.py pretrain model | head -250\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '--- remaining pretraining and optimizer call ---'; nl -ba run_pretraining.py | sed -n '270,480p'; printf '%s\\\\n' '--- optimization/training search ---'; grep -RInE \\\"create_optimizer|train_op|minimize|compute_gradients|apply_gradients|total_loss|reward|baseline|categorical\\\" --exclude-dir=.git .; printf '%s\\\\n' '--- git branches/log searches ---'; git branch -a; git log --all --oneline -S'reinforce' -- .; git log --all --oneline -S'adversarial' -- .; git log --all --oneline -S'stop_gradient' -- run_pretraining.py\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 3,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 3,
+      "num_reads": 2,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 2,
+      "search_before_read": true,
+      "duration_s": 22.81,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 27019,
+        "output_tokens": 481,
+        "cache_creation_input_tokens": 3561,
+        "cache_read_input_tokens": 23455,
+        "reasoning_output_tokens": 163,
+        "total_tokens": 27337
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 22.81053245801013
+  },
+  {
+    "paper_id": "electra_pre_training_text_encoders_as_discriminators_rather_than_generators",
+    "annotation_id": "d50dc705",
+    "claim_text": "We experiment with instead using the following two-stage training procedure: 1. Train only the generator with $\\mathcal{L}_{\\text{MLM}}$ for $n$ steps. 2. Initialize the weights of the discriminator with the weights of the generator. Then train the discriminator with $\\mathcal{L}_{\\text{Disc}}$ for $n$ steps, keeping the generator\u2019s weights frozen.",
+    "section_ref": "3.2 Model Extensions",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This is a concrete two-stage training procedure, so it should map to code. I inspected run_pretraining.py, configure_pretraining.py, model/optimization.py, and checkpoint utilities in model/modeling.py. The repository implements joint generator/discriminator training through one weighted loss and one optimizer over all trainable variables. It has no stage controller, generator-to-discriminator weight initialization, or mechanism that freezes the trained generator during a discriminator-only second stage. Pretraining also does not use the checkpoint assignment utility; that utility is only invoked by fine-tuning code. Therefore this experimental extension is not implemented.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"pwd; find . -maxdepth 3 -type f | sort | sed -n '1,240p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"rg -n -i \\\"two.stage|two_stage|stage|generator|discriminator|electra|freeze|frozen|train_generator|train_discriminator|mlm|disc_loss|generator_loss|discriminator_loss|init.*generator|init.*discriminator|sharing|shared\\\" --glob '\"'!finetune/**'\"' --glob '\"'!model/tokenization.py'\"' .\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba run_pretraining.py | sed -n '1,280p'; printf '\\\\n--- CONFIG ---\\\\n'; nl -ba configure_pretraining.py | sed -n '1,190p'; printf '\\\\n--- TRAIN UTILS ---\\\\n'; nl -ba util/training_utils.py | sed -n '1,300p'; printf '\\\\n--- OPT ---\\\\n'; nl -ba model/optimization.py | sed -n '1,300p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 4,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba run_pretraining.py | sed -n '271,520p'; printf '\\\\n--- all checkpoint/init/freeze refs ---\\\\n'; rg -n -i \\\"init_checkpoint|assignment_map|checkpoint|trainable_variables|stop_gradient|var_list|scaffold|warm_start|restore|generator/|electra/|reuse=\\\" . --glob '*.py' --glob '\"'!finetune/**'\"'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 5,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba model/modeling.py | sed -n '130,245p'; nl -ba model/modeling.py | sed -n '330,385p'; git log --oneline --all --decorate -20; git branch -a\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 6,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"rg -n \\\"num_train_steps|gen_weight|disc_weight|electra_objective|untied_generator|create_optimizer|init_from_checkpoint|get_assignment_map_from_checkpoint|tf\\\\.trainable_variables|tf\\\\.gradients\\\" --glob '*.py' .\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 6,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 5,
+      "num_reads": 4,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 1,
+      "search_before_read": false,
+      "duration_s": 35.734,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 36395,
+        "output_tokens": 194,
+        "cache_creation_input_tokens": 1759,
+        "cache_read_input_tokens": 34633,
+        "reasoning_output_tokens": 23,
+        "total_tokens": 36566
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 35.73473983397707
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "ed8262a1",
+    "claim_text": "In this section we investigate how our approach quantitatively compares to existing models for generative image synthesis. In particular, we assess the performance of our model in terms of FID and compare to a variety of established models (GANs, VAEs, Flows, AR, Hybrid).",
+    "section_ref": "4.4 Benchmarking Image Synthesis Results",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The passage implies an FID evaluation/comparison computation. I searched the model modules, training code, sampling scripts, configs, notebooks, dependency manifests, and tracked filenames for FID, Fr\u00e9chet distance, Inception statistics, and evaluation utilities. The repository can generate and save samples, but contains no FID computation or benchmarking implementation. README.md only reports scores and explicitly states that they were evaluated using the external torch-fidelity project, which is not included as code or a dependency here.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"ls -la && printf '\\\\n--- files ---\\\\n' && find . -maxdepth 3 -type f | sort | sed 's#\"'^./##'\"' | head -300 && printf '\\\\n--- FID searches ---\\\\n' && rg -n -i \\\"\\\\bFID\\\\b|frechet|inception (distance|score)|torch_fidelity|pytorch_fid\\\" . --glob '\"'!*.ipynb'\"'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '--- README 1-80 ---'; nl -ba README.md | sed -n '1,90p'; printf '%s\\\\n' '--- all source/config files ---'; find taming scripts configs -type f | sort; printf '%s\\\\n' '--- metric/eval searches ---'; rg -n -i \\\"metric|evaluation|evaluate|inception|statistics|covariance|generated samples|make_samples|save.*sample|FID\\\" README.md main.py scripts taming configs environment.yaml setup.py --glob '\"'!*.ipynb'\"'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '--- dependency manifests ---'; cat environment.yaml; cat setup.py; printf '%s\\\\n' '--- sample generation code ---'; nl -ba scripts/make_samples.py | sed -n '1,155p'; printf '%s\\\\n' '--- git tracked metric-like paths ---'; git ls-files | rg -i 'fid|metric|eval|inception|score|benchmark' || true; printf '%s\\\\n' '--- notebooks textual FID search ---'; rg -n -i 'FID|frechet|torch.?fidelity|inception' scripts/*.ipynb || true\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 3,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 3,
+      "num_reads": 3,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 1,
+      "search_before_read": false,
+      "duration_s": 20.591,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 45116,
+        "output_tokens": 319,
+        "cache_creation_input_tokens": 23546,
+        "cache_read_input_tokens": 21567,
+        "reasoning_output_tokens": 96,
+        "total_tokens": 45339
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 26.036334500007797
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "8a1aea79",
+    "claim_text": "More specifically, we replace the $L_2$ loss used in [72] for $\\mathcal{L}_{\\text{rec}}$ by a perceptual loss and introduce an adversarial training procedure with a patch-based discriminator $D$ [28] that aims to differentiate between real and reconstructed images.",
+    "section_ref": "3.1 Learning an Effective Codebook of Image Constituents for Use in Transformers (Learning a Perceptually Rich Codebook)",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          78,
+          87
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "Inspected the VQGAN loss, LPIPS metric, PatchGAN discriminator, and VQGAN training step. The repository directly implements a perceptual reconstruction term, generator adversarial loss, discriminator comparison of real versus reconstructed images, and a convolutional discriminator producing a spatial prediction map.",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "        rec_loss = torch.abs(inputs.contiguous() - reconstructions.contiguous())\n        if self.perceptual_weight > 0:\n            p_loss = self.perceptual_loss(inputs.contiguous(), reconstructions.contiguous())\n            rec_loss = rec_loss + self.perceptual_weight * p_loss\n        else:\n            p_loss = torch.tensor([0.0])\n\n        nll_loss = rec_loss\n        #nll_loss = torch.sum(nll_loss) / nll_loss.shape[0]\n        nll_loss = torch.mean(nll_loss)\n\n        # now the GAN part\n        if optimizer_idx == 0:\n            # generator update\n            if cond is None:\n                assert not self.disc_conditional\n                logits_fake = self.discriminator(reconstructions.contiguous())\n            else:\n                assert self.disc_conditional\n                logits_fake = self.discriminator(torch.cat((reconstructions.contiguous(), cond), dim=1))\n            g_loss = -torch.mean(logits_fake)\n\n            try:\n                d_weight = self.calculate_adaptive_weight(nll_loss, g_loss, last_layer=last_layer)\n            except RuntimeError:\n                assert not self.training\n                d_weight = torch.tensor(0.0)\n\n            disc_factor = adopt_weight(self.disc_factor, global_step, threshold=self.discriminator_iter_start)\n            loss = nll_loss + d_weight * disc_factor * g_loss + self.codebook_weight * codebook_loss.mean()",
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "start_line": 78,
+          "end_line": 107
+        },
+        {
+          "content": "        if optimizer_idx == 1:\n            # second pass for discriminator update\n            if cond is None:\n                logits_real = self.discriminator(inputs.contiguous().detach())\n                logits_fake = self.discriminator(reconstructions.contiguous().detach())\n            else:\n                logits_real = self.discriminator(torch.cat((inputs.contiguous().detach(), cond), dim=1))\n                logits_fake = self.discriminator(torch.cat((reconstructions.contiguous().detach(), cond), dim=1))\n\n            disc_factor = adopt_weight(self.disc_factor, global_step, threshold=self.discriminator_iter_start)\n            d_loss = disc_factor * self.disc_loss(logits_real, logits_fake)",
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "start_line": 120,
+          "end_line": 130
+        },
+        {
+          "content": "        kw = 4\n        padw = 1\n        sequence = [nn.Conv2d(input_nc, ndf, kernel_size=kw, stride=2, padding=padw), nn.LeakyReLU(0.2, True)]\n        nf_mult = 1\n        nf_mult_prev = 1\n        for n in range(1, n_layers):  # gradually increase the number of filters\n            nf_mult_prev = nf_mult\n            nf_mult = min(2 ** n, 8)\n            sequence += [\n                nn.Conv2d(ndf * nf_mult_prev, ndf * nf_mult, kernel_size=kw, stride=2, padding=padw, bias=use_bias),\n                norm_layer(ndf * nf_mult),\n                nn.LeakyReLU(0.2, True)\n            ]\n\n        nf_mult_prev = nf_mult\n        nf_mult = min(2 ** n_layers, 8)\n        sequence += [\n            nn.Conv2d(ndf * nf_mult_prev, ndf * nf_mult, kernel_size=kw, stride=1, padding=padw, bias=use_bias),\n            norm_layer(ndf * nf_mult),\n            nn.LeakyReLU(0.2, True)\n        ]\n\n        sequence += [\n            nn.Conv2d(ndf * nf_mult, 1, kernel_size=kw, stride=1, padding=padw)]  # output 1 channel prediction map\n        self.main = nn.Sequential(*sequence)",
+          "filepath": "taming/modules/discriminator/model.py",
+          "start_line": 39,
+          "end_line": 63
+        },
+        {
+          "content": "    def forward(self, input, target):\n        in0_input, in1_input = (self.scaling_layer(input), self.scaling_layer(target))\n        outs0, outs1 = self.net(in0_input), self.net(in1_input)\n        feats0, feats1, diffs = {}, {}, {}\n        lins = [self.lin0, self.lin1, self.lin2, self.lin3, self.lin4]\n        for kk in range(len(self.chns)):\n            feats0[kk], feats1[kk] = normalize_tensor(outs0[kk]), normalize_tensor(outs1[kk])\n            diffs[kk] = (feats0[kk] - feats1[kk]) ** 2\n\n        res = [spatial_average(lins[kk].model(diffs[kk]), keepdim=True) for kk in range(len(self.chns))]\n        val = res[0]\n        for l in range(1, len(self.chns)):\n            val += res[l]\n        return val",
+          "filepath": "taming/modules/losses/lpips.py",
+          "start_line": 41,
+          "end_line": 54
+        }
+      ],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"rg -n \\\"perceptual|LPIPS|LPIPSWithDiscriminator|discriminator|disc_loss|adversarial|hinge_d_loss|vanilla_d_loss|rec_loss|nll_loss\\\" . --glob '\"'!*.ipynb'\"'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba taming/modules/losses/vqperceptual.py | sed -n '1,145p'; printf '\\\\n--- discriminator ---\\\\n'; nl -ba taming/modules/discriminator/model.py | sed -n '1,90p'; printf '\\\\n--- training ---\\\\n'; nl -ba taming/models/vqgan.py | sed -n '70,140p'; printf '\\\\n--- lpips ---\\\\n'; nl -ba taming/modules/losses/lpips.py | sed -n '1,80p'\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 2,
+      "tool_sequence": [
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 1,
+      "num_reads": 1,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 2,
+      "search_before_read": true,
+      "duration_s": 33.538,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 20359,
+        "output_tokens": 2643,
+        "cache_creation_input_tokens": 5072,
+        "cache_read_input_tokens": 15284,
+        "reasoning_output_tokens": 704,
+        "total_tokens": 22298
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 33.789921374991536
+  },
+  {
+    "paper_id": "taming_transformers_for_high_resolution_image_synthesis",
+    "annotation_id": "de44c413",
+    "claim_text": "where we compute the adaptive weight $\\lambda$ according to $\\lambda=\\frac{\\nabla_{G_{L}}[\\mathcal{L}_{\\text{rec}}]}{\\nabla_{G_{L}}[\\mathcal{L}_{\\text{GAN}}]+\\delta}$ (7) where $\\mathcal{L}_{\\text{rec}}$ is the perceptual reconstruction loss [81], $\\nabla_{G_{L}}[\\cdot]$ denotes the gradient of its input w.r.t. the last layer $L$ of the decoder, and $\\delta=10^{-6}$ is used for numerical stability.",
+    "section_ref": "3.1 Learning an Effective Codebook of Image Constituents for Use in Transformers (Learning a Perceptually Rich Codebook)",
+    "ground_truth_verdict": "implemented",
+    "ground_truth_locations": [
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          63,
+          74
+        ]
+      },
+      {
+        "filepath": "taming/modules/losses/vqperceptual.py",
+        "line_range": [
+          107,
+          107
+        ]
+      }
+    ],
+    "prediction": {
+      "reasoning": "The adaptive-weight computation is implemented in the VQGAN loss module. It differentiates the reconstruction and generator adversarial losses with respect to the supplied decoder last layer, divides their gradient norms, clamps/detaches the result, and applies the discriminator weight. I also inspected taming/models/vqgan.py, where decoder.conv_out.weight is passed as last_layer. One discrepancy is that the repository uses 1e-4 for numerical stability rather than the paper's stated 1e-6.",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "        if last_layer is not None:\n            nll_grads = torch.autograd.grad(nll_loss, last_layer, retain_graph=True)[0]\n            g_grads = torch.autograd.grad(g_loss, last_layer, retain_graph=True)[0]\n        else:\n            nll_grads = torch.autograd.grad(nll_loss, self.last_layer[0], retain_graph=True)[0]\n            g_grads = torch.autograd.grad(g_loss, self.last_layer[0], retain_graph=True)[0]\n\n        d_weight = torch.norm(nll_grads) / (torch.norm(g_grads) + 1e-4)\n        d_weight = torch.clamp(d_weight, 0.0, 1e4).detach()\n        d_weight = d_weight * self.discriminator_weight",
+          "filepath": "taming/modules/losses/vqperceptual.py",
+          "start_line": 64,
+          "end_line": 73
+        }
+      ],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc 'rg -n \"adaptive|calculate_adaptive|last_layer|nll_grads|g_grads|disc_factor|perceptual\" .'"
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba taming/modules/losses/vqperceptual.py | sed -n '55,115p'; printf '\\\\n--- model call sites ---\\\\n'; nl -ba taming/models/vqgan.py | sed -n '75,140p'\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 2,
+      "tool_sequence": [
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 1,
+      "num_reads": 1,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 2,
+      "search_before_read": true,
+      "duration_s": 21.695,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 16742,
+        "output_tokens": 1360,
+        "cache_creation_input_tokens": 1997,
+        "cache_read_input_tokens": 14742,
+        "reasoning_output_tokens": 516,
+        "total_tokens": 17586
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 21.896517332992516
+  },
+  {
+    "paper_id": "generative_causal_explanations_of_black_box_classifiers",
+    "annotation_id": "8a44a864",
+    "claim_text": "Algorithm 1 Principled procedure for selecting (K, L, \u03bb). 1: Initialize K, L, \u03bb = 0. Optimizing only D, increase L until objective plateaus. 2: repeat increment K and decrement L. Increase \u03bb until D approaches value from Step 1. 3: until C reaches plateau. Use (K, L, \u03bb) from immediately before plateau was reached.",
+    "section_ref": "3.4 Training procedure (Algorithm 1)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "Algorithm 1 should map to hyperparameter-search/selection code. I searched all Python and MATLAB sources for K, L, lambda, plateau detection, parameter-selection loops, and the saved tuning-result names. GCE.py only trains a model using an already supplied (K, L, lambda) tuple. make_fig11.m and make_fig16.m merely plot precomputed tuning .mat files; they do not generate the sweeps, detect plateaus, adjust the parameters iteratively, or select the preceding tuple. The experiment scripts likewise contain fixed final values, while make_fig18_fig19.py performs an unrelated VAE-capacity sweep. Therefore the described selection procedure is not implemented in the checked-out repository.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc 'find . -maxdepth 3 -type f | sort'"
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"grep -RInE \\\"plateau|selectK|selectz|selectlambda|zdim|alphadim|lambda|causal.*obj|recon|capacity\\\" --exclude-dir=.git --include='*.py' --include='*.md' .\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba README.md; printf '\\\\n--- GCE.py ---\\\\n'; nl -ba GCE.py; printf '\\\\n--- demo.py ---\\\\n'; nl -ba demo.py\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 4,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '--- make_fig11.m ---'; nl -ba make_fig11.m; printf '%s\\\\n' '--- make_fig16.m ---'; nl -ba make_fig16.m; printf '%s\\\\n' '--- all parameter blocks/calls ---'; grep -RInE '\"'^K ?=|''^L ?=|''^lam ?=|K =|L =|lambdas|gce'\"\\\\.train' --include='*.py' --exclude-dir=.git .\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 5,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"git ls-files | sort; printf '\\\\n--- MATLAB references ---\\\\n'; grep -RInE \\\"select|tuning|plateau|lambda|alpha_dim|z_dim|nll_final|ce_final\\\" --include='*.m' .; printf '\\\\n--- history paths mentioning tun ---\\\\n'; git log --all --name-only --pretty=format: | grep -Ei 'tun|select|train' | sort -u\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 6,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"git log --all --oneline --decorate --max-count=30; printf '\\\\n--- path history ---\\\\n'; git log --all --oneline -- make_tuning_mnist.m make_tuning_fmnist.m train_explanatory_vae.py compareLoss_MNIST_paramSelect.m compareLoss_MNIST_paramSelect_alpha.m\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 7,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc 'for f in make_tuning_mnist.m make_tuning_fmnist.m train_explanatory_vae.py compareLoss_MNIST_paramSelect.m compareLoss_MNIST_paramSelect_alpha.m; do echo \"--- $f @ initial ---\"; git show f89b67d:$f 2>/dev/null | nl -ba | sed -n '\"'1,260p'; done\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 7,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 4,
+      "num_reads": 1,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 7,
+      "search_before_read": true,
+      "duration_s": 42.888,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 32300,
+        "output_tokens": 872,
+        "cache_creation_input_tokens": 3565,
+        "cache_read_input_tokens": 28732,
+        "reasoning_output_tokens": 351,
+        "total_tokens": 32821
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 42.88800716600963
+  },
+  {
+    "paper_id": "generative_causal_explanations_of_black_box_classifiers",
+    "annotation_id": "0aece0f6",
+    "claim_text": "To properly navigate this trade-off it is instructive to view (3) as a constrained problem [64] in which C is maximized subject to an upper bound on D. Algorithm 1 provides a principled method for parameter selection based on this idea.",
+    "section_ref": "3.4 Training procedure",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "Searched the training implementation (GCE.py), experiment drivers, README, and parameter-tuning plots (make_fig11.m and make_fig16.m). GCE.py optimizes the weighted objective for fixed K, L, and lambda, but contains no upper-bound constraint, parameter-search loop, or Algorithm 1 selection criterion. The MATLAB files only load pre-saved tuning results and plot snapshots; they do not perform the selection procedure. Thus the referenced algorithm is not implemented in the repository.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc 'find . -maxdepth 3 -type f | sort'"
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"grep -RniE \\\"trade.?off|constrain|parameter selection|selectlambda|selectK|selectz|lambda|distortion|causal\\\" --exclude-dir=.git --include='*.py' --include='*.md' --include='*.m' .\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"sed -n '1,130p' README.md; printf '\\\\n--- GCE ---\\\\n'; nl -ba GCE.py | sed -n '35,180p'; printf '\\\\n--- fig11 ---\\\\n'; nl -ba make_fig11.m; printf '\\\\n--- fig16 ---\\\\n'; nl -ba make_fig16.m\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 4,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"grep -RniE \\\"select|tuning|N_alpha|Nalpha|alpha_dim|z_dim|retrain_gce|\\\\.train\\\\(\\\" --exclude-dir=.git --include='*.py' --include='*.m' --include='*.md' .\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 5,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc 'git status --short; git branch -a; git log --oneline --all --decorate -10; git ls-tree -r --name-only HEAD | sort'"
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 6,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"git log --all --name-only --pretty=format: | sed '/\"'^$/d'\"' | sort -u | grep -iE 'tun|select|param|fig11|fig16' || true; printf '\\\\nParameter blocks/calls:\\\\n'; nl -ba make_fig3.py | sed -n '18,78p'; nl -ba make_fig5ab.py | sed -n '18,88p'; nl -ba make_fig13.py | sed -n '18,78p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 7,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"git log --all --diff-filter=D --summary -- '*tuning*' '*paramSelect*' 'make_tuning*'; printf '\\\\n--- latest historical tuning scripts ---\\\\n'; for f in make_tuning_mnist.m make_tuning_fmnist.m compareLoss_MNIST_paramSelect.m compareLoss_MNIST_paramSelect_alpha.m; do c=\"'$(git log --all -n 1 --format=%H -- \"$f\"); echo \"### $f @ $c\"; if [ -n \"$c\" ]; then git show \"$c:$f\" 2>/dev/null | sed -n '\"'1,240p'; fi; done\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 8,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"for spec in '6aea976\"'^:make_tuning_mnist.m'\"' '6aea976\"'^:make_tuning_fmnist.m'\"' 'fe44126\"'^:compareLoss_MNIST_paramSelect.m'\"' 'fe44126\"'^:compareLoss_MNIST_paramSelect_alpha.m'\"'; do echo \\\"### \"'$spec\"; git show \"$spec\" | sed -n '\"'1,260p'; done\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 9,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"python3 -c \\\"import scipy.io as s,glob,os; [(print(os.path.basename(f),s.whosmat(f))) for f in glob.glob('results/tuning_*.mat')]\\\"\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 9,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 6,
+      "num_reads": 5,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 3,
+      "search_before_read": true,
+      "duration_s": 61.056,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 40058,
+        "output_tokens": 1541,
+        "cache_creation_input_tokens": 635,
+        "cache_read_input_tokens": 39420,
+        "reasoning_output_tokens": 707,
+        "total_tokens": 40892
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 61.05642858298961
+  },
+  {
+    "paper_id": "exacerbating_algorithmic_bias_through_fairness_attacks",
+    "annotation_id": "2f3df031",
+    "claim_text": "By combining the above constraint with the original classification loss and maximizing it, the attacker can harm both fairness and accuracy at the same time via a regularization term, \u03bb, that controls the trade-off between these two terms.",
+    "section_ref": "Poisoning Attacks against Fairness: Influence Attack on Fairness",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The IAF objective is implemented in `smooth_hinge.py`: it computes sensitive-attribute/decision covariance and adds its absolute value to the classification hinge loss. The coefficient is implicitly fixed at 1; no configurable \u03bb was found. The resulting objective gradient is selected for IAF and used to update poisoned inputs.",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "        x_sensitive = X_train[:,self.sensitive_feature_idx]\n        z_i_z_bar = x_sensitive - tf.reduce_mean(x_sensitive)\n        cov_thresh = np.abs(0.)\n        sens_logits = tf.matmul(\n                    X_train,\n                    tf.reshape(self.weights[0:self.input_dim], [-1, 1]))\n        prod = tf.reduce_mean( tf.multiply(tf.cast(z_i_z_bar, tf.float32), tf.reshape(sens_logits, [-1])),axis=0)\n        self.margin = tf.multiply(\n            tf.cast(labels, tf.float32), \n            tf.reshape(logits, [-1]))        \n\n        indiv_adversarial_loss1 = smooth_hinge_loss(self.margin, self.temp)\n        indiv_adversarial_loss = indiv_adversarial_loss1+prod\n        adversarial_loss = tf.reduce_mean(indiv_adversarial_loss1) +tf.abs(tf.reduce_mean(prod))",
+          "filepath": "Fairness_attack/influence/influence/smooth_hinge.py",
+          "start_line": 330,
+          "end_line": 343
+        },
+        {
+          "content": "        grad_influence_wrt_input_val = model.get_grad_of_influence_wrt_input(\n            indices_to_poison,\n            test_idx,\n            verbose=False,\n            force_refresh=force_refresh,\n            test_description=test_description,\n            loss_type=loss_type)\n\n    poisoned_X_train = data_sets.train.x[indices_to_poison, :]\n\n    poisoned_X_train -= step_size * grad_influence_wrt_input_val",
+          "filepath": "Fairness_attack/iterative_attack.py",
+          "start_line": 39,
+          "end_line": 49
+        },
+        {
+          "content": "        if(self.attack_method == \"IAF\"):\n            self.adversarial_loss, self.indiv_adversarial_loss = self.hard_adv_loss(self.logits, self.labels_placeholder,self.input_placeholder)\n        else:\n            self.adversarial_loss, self.indiv_adversarial_loss = self.adversarial_loss(self.logits, self.labels_placeholder,self.input_placeholder)\n        if self.adversarial_loss is not None:\n            self.grad_adversarial_loss_op = tf.gradients(self.adversarial_loss, self.params)",
+          "filepath": "Fairness_attack/influence/influence/genericNeuralNet.py",
+          "start_line": 172,
+          "end_line": 177
+        }
+      ],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc 'pwd && find . -maxdepth 3 -type f -print | sort'"
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"find Fairness_attack -type f -print | sort && printf '\\\\n--- keyword matches ---\\\\n' && rg -n -i \\\"fair|covar|lambda|regular|classif|loss|objective|influence|trade.?off|constraint|accuracy\\\" Fairness_attack README.md --glob '\"'!*.npz'\"'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba Fairness_attack/influence/influence/smooth_hinge.py | sed -n '1,190p;285,370p' && printf '\\\\n--- generic relevant ---\\\\n' && nl -ba Fairness_attack/influence/influence/genericNeuralNet.py | sed -n '90,190p;680,790p;825,900p' && printf '\\\\n--- runner ---\\\\n' && nl -ba Fairness_attack/run_gradient_em_attack.py | sed -n '1,140p;280,330p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 4,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"rg -n -i \\\"lambda|lambd|cov_thresh|hard_adv_loss|adversarial_loss1|z_i_z_bar|sensitive_feature_idx|IAF\\\" . --glob '\"'!*.npz'\"' --glob '\"'!.git/**'\"' && printf '\\\\n--- README IAF ---\\\\n' && nl -ba README.md | sed -n '65,105p' && printf '\\\\n--- git status/log ---\\\\n' && git status --short && git log --oneline -5\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 5,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba Fairness_attack/iterative_attack.py | sed -n '1,65p;160,235p' && nl -ba Fairness_attack/run_gradient_em_attack.py | sed -n '175,265p'\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 5,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 3,
+      "num_reads": 3,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 3,
+      "search_before_read": true,
+      "duration_s": 40.424,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 37109,
+        "output_tokens": 1609,
+        "cache_creation_input_tokens": 3089,
+        "cache_read_input_tokens": 34017,
+        "reasoning_output_tokens": 516,
+        "total_tokens": 38202
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 40.61811174999457
+  },
+  {
+    "paper_id": "faircal_fairness_calibration_for_face_verification",
+    "annotation_id": "df0950bd",
+    "claim_text": "As is standard for face recognition models, we pre-processed the images by cropping them using a Multi-Task Convolution Neural Network (MTCNN) algorithm. If the algorithm failed to identify a face, the pair was removed from the analysis.",
+    "section_ref": "5 Experimental Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "Searched all tracked Python files and notebook source cells for MTCNN, face detection, cropping, preprocessing, and failed-pair filtering. No implementation exists. The repository only loads precomputed embeddings and pair CSVs; README.md explicitly states these inputs must already exist, while approaches.py merely references filenames containing '_cropped'.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc 'find . -maxdepth 3 -type f -print | sort'"
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"rg -n -i \\\"mtcnn|multi.?task|crop|cropp|detect|face|failed|failure|remove|pre.?process|image|path\\\" --glob '\"'!*.ipynb'\"' .\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"cat README.md && printf '\\\\n--- utils.py ---\\\\n' && nl -ba utils.py | sed -n '1,260p' && printf '\\\\n--- approaches relevant ---\\\\n' && nl -ba approaches.py | sed -n '1,390p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 4,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"rg -n -i \\\"mtcnn|multi.?task|cropped|crop|face detection|detect_face|facenet_pytorch|image\\\" --glob '*.ipynb' . | head -200\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 5,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"python3 -c 'import json,glob,re; pat=re.compile(r\\\"mtcnn|multi.?task|cropp|face detection|detect_face|facenet_pytorch|pre.?process\\\",re.I); [(print(f, i, \\\"\\\".join(c.get(\\\"source\\\",[])).replace(\\\"\\\\n\\\",\\\" \\\")[:1000])) for f in glob.glob(\\\"*.ipynb\\\") for i,c in enumerate(json.load(open(f)).get(\\\"cells\\\",[])) if pat.search(\\\"\\\".join(c.get(\\\"source\\\",[])))]'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 6,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba main.py | sed -n '1,430p'; printf '\\\\n--- all symbols suggesting preprocessing ---\\\\n'; rg -n \\\"def |pickle\\\\.load|read_csv|np\\\\.load|torchvision|PIL|cv2|Image\\\\.open|imread|DataLoader|Dataset\\\" --glob '*.py' .\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 7,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"git ls-files | sort; printf '\\\\n--- dependencies/imports related to vision ---\\\\n'; rg -n \\\"\"'^(from|import) \" --glob '\"'*.py' --glob '*.ipynb' . | rg -i \\\"facenet|mtcnn|torchvision|cv2|PIL|opencv|image\\\" || true; printf '\\\\n--- failure filtering patterns ---\\\\n'; rg -n \\\"dropna|drop\\\\(|isna|notna|None|except|continue|valid|invalid|fail\\\" --glob '*.py' .\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 7,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 6,
+      "num_reads": 3,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 3,
+      "search_before_read": true,
+      "duration_s": 24.596,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 59233,
+        "output_tokens": 220,
+        "cache_creation_input_tokens": 469,
+        "cache_read_input_tokens": 58761,
+        "reasoning_output_tokens": 63,
+        "total_tokens": 59390
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 24.597334082995076
+  },
+  {
+    "paper_id": "faircal_fairness_calibration_for_face_verification",
+    "annotation_id": "6b27a17f",
+    "claim_text": "We used three distinct pretrained models: two Inception Resnet models obtained from Esler 2021 (MIT License), one trained on the VGGFace2 dataset and another on the CASIA-Webface dataset, and an ArcFace model obtained from Sharma 2021 (Apache 2.0 license) and trained on the refined version of MS-Celeb-1M.",
+    "section_ref": "5 Experimental Details",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "README.md states that the pretrained model implementations are external and this repository consumes their precomputed embeddings, mapping `facenet` to VGGFace2, `facenet-webface` to Webface/CASIA-WebFace, and `arcface` to ArcFace. In main.py, the default experiment explicitly selects all three representations and iterates over them. approaches.py then loads the corresponding model-specific embedding files for downstream FairCal processing.",
+      "verdict": "implemented",
+      "code_snippets": [
+        {
+          "content": "    if args.features == 'all':\n        features = ['facenet', 'facenet-webface', 'arcface']\n    else:\n        features = [args.features]",
+          "filepath": "main.py",
+          "start_line": 302,
+          "end_line": 305
+        },
+        {
+          "content": "    if feature != 'arcface':\n        for subgroup in ['African', 'Asian', 'Caucasian', 'Indian']:\n            temp = pickle.load(open('data/rfw/' + subgroup + '_' + feature + '_embeddings.pickle', 'rb'))",
+          "filepath": "approaches.py",
+          "start_line": 230,
+          "end_line": 232
+        },
+        {
+          "content": "    else:\n        temp = pickle.load(open('data/rfw/rfw_' + feature + '_embeddings.pickle', 'rb'))",
+          "filepath": "approaches.py",
+          "start_line": 244,
+          "end_line": 245
+        },
+        {
+          "content": "            for feature in features:\n                create_folder(f\"{experiments_folder}/{dataset}/{feature}\")\n                print('Feature: %s' % feature)",
+          "filepath": "main.py",
+          "start_line": 319,
+          "end_line": 321
+        }
+      ],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"find . -maxdepth 3 -type f -print | sort && printf '\\\\n--- grep model terms ---\\\\n' && grep -RniE 'inception|resnet|arcface|vggface|casia|ms-celeb|model' . --exclude-dir=.git\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba README.md; printf '\\\\n--- main relevant ---\\\\n'; nl -ba main.py | sed -n '1,180p;250,320p'; printf '\\\\n--- utils ---\\\\n'; nl -ba utils.py | sed -n '1,260p'; printf '\\\\n--- approaches embedding loaders ---\\\\n'; nl -ba approaches.py | sed -n '1,140p;210,390p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba main.py | sed -n '300,370p'; printf '\\\\n--- all feature-path uses ---\\\\n'; grep -RniE \\\"facenet-webface|\\\\['facenet'.*arcface\\\" --include='*.py' .\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 3,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 3,
+      "num_reads": 2,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 2,
+      "search_before_read": true,
+      "duration_s": 31.688,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 29866,
+        "output_tokens": 1382,
+        "cache_creation_input_tokens": 1429,
+        "cache_read_input_tokens": 28434,
+        "reasoning_output_tokens": 516,
+        "total_tokens": 30732
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 31.951524666976184
+  },
+  {
+    "paper_id": "decaf_generating_fair_synthetic_data_using_causally_aware_generative_networks",
+    "annotation_id": "a7f2da22",
+    "claim_text": "We use the Credit Approval dataset from [40], with graph G as discovered by the causal discovery algorithm FGES [41] using Tetrad [42]. We inject direct bias by decreasing the probability that a sample will have their credit approved based on the chosen A. The credit_approval for this population was synthetically denied (set to 0) with some bias probability \u03b2.",
+    "section_ref": "6.2 Debiasing Credit Approval (synthetic bias injection)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "The passage describes concrete dataset preprocessing: loading Credit Approval data, supplying an FGES/Tetrad graph, and probabilistically setting credit_approval to 0 according to \u03b2. Repository-wide and Git-history searches found no references to Credit Approval, FGES, Tetrad, or this denial operation. tests/utils.py only handles Adult and toy data; tests/run_example.py uses a toy DAG; decaf/DECAF.py implements generic causal generation and edge permutation, not the described bias injection. The experiment-specific code is absent.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"pwd && find . -maxdepth 3 -type f | sort | sed -n '1,240p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"grep -RniE \\\"credit|approval|FGES|Tetrad|bias probability|beta|synthetic.*den|Adult|COMPAS\\\" --exclude-dir=.git . || true && printf '\\\\n--- README ---\\\\n' && nl -ba README.md | sed -n '1,260p' && printf '\\\\n--- data.py ---\\\\n' && nl -ba decaf/data.py | sed -n '1,320p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '--- branches/tags ---'; git branch -a; git tag; printf '%s\\\\n' '--- tracked files all refs ---'; git log --all --oneline --decorate --stat | sed -n '1,260p'; printf '%s\\\\n' '--- test utils ---'; nl -ba tests/utils.py | sed -n '1,260p'; printf '%s\\\\n' '--- run example ---'; nl -ba tests/run_example.py | sed -n '1,360p'; printf '%s\\\\n' '--- DECAF relevant graph/bias terms ---'; grep -nEi \\\"bias|dag|edge|parent|fair|sample|generate\\\" decaf/DECAF.py | sed -n '1,260p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 4,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '--- history keyword searches ---'; git log --all -S'credit' --oneline --all; git log --all -S'approval' --oneline --all; git log --all -S'FGES' --oneline --all; printf '%s\\\\n' '--- all refs keyword grep ---'; for rev in \"'$(git rev-list --all); do git grep -inE '\"'credit|approval|FGES|Tetrad' \\\"\"'$rev\" -- 2>/dev/null && echo \"REV=$rev\"; done | sed -n '\"'1,240p'; printf '%s\\\\n' '--- DECAF generator forward/gen_synthetic ---'; nl -ba decaf/DECAF.py | sed -n '45,165p'; nl -ba decaf/DECAF.py | sed -n '300,350p'\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 4,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 4,
+      "num_reads": 4,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 1,
+      "search_before_read": false,
+      "duration_s": 20.737,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 22588,
+        "output_tokens": 354,
+        "cache_creation_input_tokens": 2280,
+        "cache_read_input_tokens": 20305,
+        "reasoning_output_tokens": 110,
+        "total_tokens": 22832
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 20.737892375007505
+  },
+  {
+    "paper_id": "decaf_generating_fair_synthetic_data_using_causally_aware_generative_networks",
+    "annotation_id": "d78b19fd",
+    "claim_text": "We train an MLP using default scikit-learn hyperparameters on the generated dataset to use as our downstream classifier.",
+    "section_ref": "6 Experiments (downstream classifier)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "Searched all repository files for MLPClassifier, MLP, scikit-learn, classifier, downstream, and model fitting. Inspected README.md, decaf/DECAF.py, decaf/data.py, tests/run_example.py, and tests/test_decaf.py. The repository generates synthetic data, and scikit-learn is only listed as a dependency; there is no scikit-learn MLP instantiation or downstream-classifier training call. Therefore the paper's downstream MLP procedure is not implemented here.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"pwd && printf '\\\\n-- files --\\\\n' && find . -maxdepth 3 -type f | sort | sed 's#\"'^./##'\"' | head -300 && printf '\\\\n-- classifier refs --\\\\n' && rg -n -i \\\"MLPClassifier|scikit|sklearn|classifier|downstream|neural network|perceptron\\\" . --glob '\"'!*.ipynb'\"'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '-- README --' && nl -ba README.md && printf '%s\\\\n' '-- requirements --' && nl -ba requirements.txt && printf '%s\\\\n' '-- DECAF --' && nl -ba decaf/DECAF.py && printf '%s\\\\n' '-- data --' && nl -ba decaf/data.py && printf '%s\\\\n' '-- examples/tests --' && nl -ba tests/run_example.py && nl -ba tests/test_decaf.py && nl -ba tests/utils.py\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '-- git status/branches --' && git status --short && git branch -a && printf '%s\\\\n' '-- recent history --' && git log --all --oneline --decorate -20 && printf '%s\\\\n' '-- tracked files all refs unique --' && for ref in \"'$(git for-each-ref --format='\"'%(refname)'); do git ls-tree -r --name-only \\\"\"'$ref\"; done | sort -u && printf '\"'%s\\\\n' '-- sklearn references in git history --' && git log --all -S'MLPClassifier' --oneline -- && git log --all -S'sklearn' --oneline --all --\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 4,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc 'for c in b3b69e6 3fef4dc ba255b3 a2f6fd2; do echo \"-- $c --\"; git show --stat --oneline $c; git show $c -- | rg -n -C 4 \"sklearn|MLPClassifier|MLP|classifier\" || true; done'"
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 5,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '-- classifier/evaluation terms across every commit --'; for c in \"'$(git rev-list --all); do hits=$(git grep -n -I -E '\"'MLPClassifier|MLP|XGBClassifier|\\\\.fit\\\\(|precision_score|roc_auc_score' \\\"\"'$c\" -- '\"'*.py' 2>/dev/null || true); if [ -n \\\"\"'$hits\" ]; then echo \"COMMIT $c\"; echo \"$hits\"; fi; done | awk '\"'\"'!seen[$0]++'\"' | head -300; printf '%s\\\\n' '-- old evaluation test body --'; git show 3fef4dc:tests/test_decaf.py | nl -ba | sed -n '1,180p'\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 5,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 4,
+      "num_reads": 2,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 1,
+      "search_before_read": false,
+      "duration_s": 26.61,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 31554,
+        "output_tokens": 350,
+        "cache_creation_input_tokens": 5860,
+        "cache_read_input_tokens": 25691,
+        "reasoning_output_tokens": 109,
+        "total_tokens": 31795
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 26.610228500008816
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "599aacb6",
+    "claim_text": "Finally, contact the multi-head and get the final patch-wise representation Attn_N, which is: Attn_N = Concat(Attn_N1, \u22ef, Attn_Nh) W_N^O (3) where W_N^O \u2208 R^{d_model \u00d7 d_model} is a learnable parameter matrix.",
+    "section_ref": "3.2.1 Dual Attention (Eq. 3)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "Inspected model/attn.py and model/DCdetector.py and searched the repository for multi-head concatenation and output-projection use. AttentionLayer defines out_projection as the likely W_N^O, but never calls it; its forward method returns per-head attention maps directly. No code concatenates the heads and multiplies them by W_N^O, so Equation (3)'s final representation computation is absent.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"ls -la && find . -maxdepth 3 -type f | sort | sed -n '1,240p'\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba model/attn.py && printf '\\\\n--- DCdetector ---\\\\n' && nl -ba model/DCdetector.py && printf '\\\\n--- embed ---\\\\n' && nl -ba model/embed.py\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"rg -n \\\"out_projection|value_projection|einsum|Concat|concat|torch\\\\.cat|n_heads|AttentionLayer|DAC_structure\\\" . --glob '\"'!metrics/**'\"' --glob '\"'!*.jpg'\"' --glob '\"'!*.png'\"' && git log --oneline --all -8\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 3,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 2,
+      "num_reads": 1,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 1,
+      "search_before_read": false,
+      "duration_s": 17.567,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 19106,
+        "output_tokens": 802,
+        "cache_creation_input_tokens": 1565,
+        "cache_read_input_tokens": 17538,
+        "reasoning_output_tokens": 345,
+        "total_tokens": 19563
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 17.567307500023162
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "aa8405d7",
+    "claim_text": "Finally, contact the multi-head and get the final in-patch representation Attn_P, which is: Attn_P = Concat(Attn_P1, \u22ef, Attn_Ph) W_P^O (6) where W_P^O \u2208 R^{d_model \u00d7 d_model} is a learnable parameter matrix.",
+    "section_ref": "3.2.1 Dual Attention (Eq. 6)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "This equation describes a concrete multi-head concatenation followed by a learned output projection. I inspected model/attn.py, model/DCdetector.py, and all repository references to concatenation and output projections. AttentionLayer declares self.out_projection at model/attn.py:67, but never calls it. Its forward pass retains the head dimension and directly returns per-head attention matrices from DAC_structure; no head concatenation or W_P^O multiplication exists. Therefore Eq. 6 is not implemented in this repository.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"ls -la && find . -maxdepth 3 -type f | sort | sed 's#\"'^./##'\"' | head -200\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba model/attn.py && printf '\\\\n--- DCdetector ---\\\\n' && nl -ba model/DCdetector.py && printf '\\\\n--- search ---\\\\n' && grep -RInE \\\"(concat|cat\\\\(|out_projection|projection|n_heads|attention|Attn|W_P|patch)\\\" model solver.py main.py | head -300\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"git log --oneline --all --decorate -20 && printf '\\\\nbranches\\\\n' && git branch -a && printf '\\\\nall tracked py occurrences\\\\n' && git grep -n -E \\\"out_projection|torch\\\\.cat|concat|rearrange\\\\(.*h|view\\\\(B, L, -1\\\\)|transpose.*contiguous\\\" \"'$(git rev-list --all) -- '\"'*.py' 2>/dev/null | head -300 && printf '\\\\nREADME model context\\\\n' && grep -n -i -C 3 -E 'attention|head|patch' readme.md\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 4,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"git log --oneline --follow -- model/attn.py && printf '\\\\ncurrent references exactly\\\\n' && grep -RIn --exclude-dir=.git \\\"out_projection\\\" . && printf '\\\\nall python files\\\\n' && find . -type f -name '*.py' -not -path './.git/*' -print | sort\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 5,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"nl -ba solver.py | sed -n '90,180p'; printf '\\\\n--- model state consumers ---\\\\n'; grep -RInE \\\"series|prior\\\" solver.py | head -100; printf '\\\\n--- architecture script ---\\\\n'; nl -ba scripts/Ablation_attention_head.sh\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 5,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 5,
+      "num_reads": 4,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 1,
+      "search_before_read": false,
+      "duration_s": 28.558,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 37825,
+        "output_tokens": 325,
+        "cache_creation_input_tokens": 3688,
+        "cache_read_input_tokens": 34134,
+        "reasoning_output_tokens": 97,
+        "total_tokens": 38053
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 28.558450499986066
+  },
+  {
+    "paper_id": "dcdetector_dual_attention_contrastive_representation_learning_for_time_series_anomaly_detection",
+    "annotation_id": "4e71e8ab",
+    "claim_text": "We compare our model with the 26 baselines for comprehensive evaluations, including the reconstruction-based model: AutoEncoder, LSTM-VAE, OmniAnomaly, BeatGAN, InterFusion, Anomaly Transformer; the autoregression-based models: VAR, Autoregression, LSTM-RNN, LSTM, CL-MPPCA; the density-estimation models: LOF, MPPCACD, DAGMM; the clustering-based methods: Deep-SVDD, THOC, ITAD; the classic methods: OCSVM, OCSVM-based subsequence clustering (OCSVM*), IForest, IForest-based subsequence clustering (IForest*), Gradient boosting regression (GBRT); the change point detection and time series segmentation methods: BOCPD, U-Time, TS-CP2.",
+    "section_ref": "4 Experiments (Baselines)",
+    "ground_truth_verdict": "not_implemented",
+    "ground_truth_locations": [],
+    "prediction": {
+      "reasoning": "I searched all tracked files for the 26 baseline names and inspected the experiment entry points (main.py, solver.py), dataset/ablation scripts, README, and metrics/vus utilities. The runnable experiment code builds and evaluates only DCdetector. metrics/vus/analysis/score_computation.py contains orphaned call sites for a few listed methods (AE, LSTM, LOF, OCSVM, and IForest), but their imported implementation files are absent, the function is not used by the DCdetector experiment pipeline, and the remaining baselines have no implementations or configurations. Thus the claimed 26-baseline comparison is not reproducible from this repository.",
+      "verdict": "not_implemented",
+      "code_snippets": [],
+      "memory_snapshot": null
+    },
+    "tool_trace": [
+      {
+        "kind": "tool_use",
+        "step": 1,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"find . -maxdepth 3 -type f | sort && printf '\\\\n--- baseline name search ---\\\\n' && rg -n -i \\\"AutoEncoder|LSTM-VAE|OmniAnomaly|BeatGAN|InterFusion|Anomaly Transformer|Autoregression|CL-MPPCA|LOF|MPPCACD|DAGMM|Deep-SVDD|THOC|ITAD|OCSVM|IForest|GBRT|BOCPD|U-Time|TS-CP2|baseline\\\" .\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 2,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '--- README ---'; nl -ba readme.md | sed -n '1,220p'; printf '%s\\\\n' '--- all source dirs ---'; find metrics/vus -type f | sort; printf '%s\\\\n' '--- main/solver entrypoints ---'; nl -ba main.py | sed -n '1,240p'; nl -ba solver.py | sed -n '1,280p'; printf '%s\\\\n' '--- model class refs ---'; rg -n \\\"DCdetector|model|dataset|mode|train|test\\\" scripts main.py solver.py | head -300\""
+        }
+      },
+      {
+        "kind": "tool_use",
+        "step": 3,
+        "tool": "Bash",
+        "input": {
+          "command": "/bin/zsh -lc \"printf '%s\\\\n' '--- score computation ---'; nl -ba metrics/vus/analysis/score_computation.py | sed -n '1,230p'; printf '%s\\\\n' '--- source-defined classes/functions ---'; rg -n \\\"\"'^(class|def) |method ==|model ==|algorithm\" --glob '\"'*.py' .; printf '%s\\\\n' '--- manifests and git tree names ---'; git ls-tree -r --name-only HEAD | sort; printf '%s\\\\n' '--- case-insensitive filename baseline terms ---'; find . -type f | grep -Ei 'auto|lstm|vae|omni|beat|interfusion|anomaly.?transformer|var|regress|mppca|lof|dagmm|svdd|thoc|itad|ocsvm|forest|gbrt|bocpd|utime|ts.?cp' || true\""
+        }
+      }
+    ],
+    "process_metrics": {
+      "num_tool_calls": 3,
+      "tool_sequence": [
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "num_searches": 3,
+      "num_reads": 2,
+      "num_unique_files_read": 0,
+      "files_read": [],
+      "search_patterns": [],
+      "first_search_step": 1,
+      "first_read_step": 2,
+      "search_before_read": true,
+      "duration_s": 25.878,
+      "num_errors": 0,
+      "usage": {
+        "input_tokens": 32361,
+        "output_tokens": 749,
+        "cache_creation_input_tokens": 6690,
+        "cache_read_input_tokens": 25668,
+        "reasoning_output_tokens": 293,
+        "total_tokens": 32817
+      },
+      "api": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    "memory_snapshot": null,
+    "error": null,
+    "duration_seconds": 25.878013083012775
+  }
+]
