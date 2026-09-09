@@ -10,6 +10,7 @@ from io import BufferedIOBase, BytesIO
 from src.types import ContentToCodeResult, PaperRecord
 from claude_agent_sdk import ClaudeAgentOptions, query, ResultMessage
 
+from src.agentic_localization.utils import resolve_model
 from src.search import search_github, brave_find_github_repo, find_verified_github_repo
 from src.utils import clone_repo_to_temp_dir, delete_temp_dir, normalize_github_repo_url, print_event
 from src.agent_utils import (
@@ -78,10 +79,15 @@ class Agent:
     def __init__(self, model: str = "sonnet", 
                  stream_events: bool = False,
                  temperature: float = 0.0):
-        self.model = model
+        # Resolve aliases (sonnet/opus/haiku/opus5/...) to a full model id up
+        # front, the same table `agentic_localization`'s planner/resolver use,
+        # so `--model opus5` means the same thing everywhere and isn't left
+        # to the Claude Code CLI's own (possibly different/stale) aliases.
+        self.model = resolve_model(model)
         self.stream_events = stream_events
         self.temperature = temperature
         self.reranker = Reranker("cohere")
+        self._claude_baseline = None
 
     async def _test(self) -> None:
         prompt = "What is the capital of France?"
@@ -268,113 +274,21 @@ class Agent:
                 context: Optional context about the content - surrounding text, paper abstract, caption (for figures).
                 top_k: Maximum number of reranked code snippets to return.
         """
-
-        if isinstance(content, str):
-            content_input = content
-        else:
-            with open(f'./temp/{uuid4()}.png') as image_file:
-                image_file.write(content)
-            content_input = image_file
-
-        local_code_path = clone_repo_to_temp_dir(repo_url)
-        prompt = build_single_content_to_code_mapping_prompt(
-            content=content_input,
-            repo_path=local_code_path,
+        if self._claude_baseline is None:
+            from src.baseline_agents.claude_baseline import ClaudeBaselineAgent
+            self._claude_baseline = ClaudeBaselineAgent(
+                model=self.model,
+                stream_events=self.stream_events,
+                temperature=self.temperature,
+                reranker=self.reranker,
+            )
+        return await self._claude_baseline.map_content_to_code(
+            content=content,
+            repo_url=repo_url,
             context=context,
+            top_k=top_k,
             memory_hints=memory_hints,
         )
-        logger.info(
-            "map_content_to_code: prompt prepared chars=%d cwd=%s tools=%s",
-            len(prompt),
-            repo_url,
-            ["Search", "ReadFile"],
-        )
-
-        options = ClaudeAgentOptions(
-            model=self.model,
-            allowed_tools=["Search", "ReadFile"],
-            include_partial_messages=True,
-            cwd=local_code_path,
-            output_format={
-                "type": "json_schema",
-                "json_schema": single_content_map_schema
-            }
-        )
-
-        started_at = time.perf_counter()
-        parsed_result = None
-        usage = None
-        cost_usd = None
-        trace = ToolTraceCollector()
-        async for message in query(prompt=prompt, options=options):
-            trace.ingest(message)
-            if isinstance(message, ResultMessage):
-                usage = message.usage if isinstance(message.usage, dict) else None
-                cost_usd = message.total_cost_usd
-                parsed_result = _parse_json_result(message.result)
-                if parsed_result is None:
-                    cleaned = message.result.replace("```json", "").replace("```", "").strip()
-                    logger.warning("map_content_to_code: failed to parse JSON result raw=%s", cleaned)
-                    parsed_result = None
-
-        if not isinstance(parsed_result, dict):
-            parsed_result = {}
-        code_snippets = parsed_result.get("code_snippets")
-
-        final = ContentToCodeResult(
-            reasoning=parsed_result.get("reasoning") or "",
-            verdict=parsed_result.get("verdict") or "",
-            code_snippets=[]
-        )
-
-        process_metrics = trace.summarize()
-        # Recorded so token load is comparable with the two-agent planner.
-        process_metrics["usage"] = usage
-        process_metrics["total_cost_usd"] = cost_usd
-        logger.info(
-            "map_content_to_code: completed duration=%.2fs mapped_count=%s process=%s",
-            time.perf_counter() - started_at,
-            len(code_snippets) if isinstance(code_snippets, list) else None,
-            process_metrics,
-        )
-
-        if isinstance(code_snippets, list) and len(code_snippets) > 0:
-            code_contents = [snippet.get("content") for snippet in code_snippets]
-            # Rerank against the selected paper content (+ context), not the full prompt.
-            reranking_query = f"{content}\n\n{context}" if context else f"{content}"
-            reranked_results = self.reranker.rerank(query=reranking_query, documents=code_contents)
-
-            logger.info(
-                "map_content_to_code: reranked results count=%d",
-                len(reranked_results),
-            )
-
-            ranked_indices = [
-                result.get("index")
-                for result in sorted(
-                    reranked_results, key=lambda x: x.get("relevance_score"), reverse=True
-                )
-            ]
-            final.code_snippets = [code_snippets[index] for index in ranked_indices[:top_k]]
-
-        result = final.model_dump()
-        hydrate_code_snippet_filepaths(result, local_code_path)
-        result["tool_trace"] = trace.to_list()
-        result["process_metrics"] = process_metrics
-        log_summary("process_metrics", process_metrics)
-        log_summary(
-            "prediction_summary",
-            {
-                "verdict": result.get("verdict"),
-                "num_snippets": len(result.get("code_snippets") or []),
-                "top_filepath": (
-                    (result.get("code_snippets") or [{}])[0].get("filepath")
-                    if result.get("code_snippets")
-                    else None
-                ),
-            },
-        )
-        return result
 
     @op
     async def map_code_to_content(

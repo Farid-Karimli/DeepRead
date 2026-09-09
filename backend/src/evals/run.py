@@ -23,7 +23,7 @@ import traceback
 
 from tqdm import tqdm
 
-from src.agent import Agent
+from src.baseline_agent import BaselineAgent
 from src.agentic_localization.pipeline import PlanResolvePipeline, PipelineKind
 from src.evals.memory import EvaluationMemory
 from src.observability import attributes, init_weave, is_active, op
@@ -50,7 +50,7 @@ def build_context(paper: dict, annotation: dict) -> str:
 
 @op(name="eval_run_annotation")
 async def run_annotation(
-    agent: Agent | PlanResolvePipeline,
+    agent: BaselineAgent | PlanResolvePipeline,
     paper: dict,
     annotation: dict,
     repo_url: str,
@@ -150,7 +150,7 @@ async def run(
     if pipeline:
         agent = PlanResolvePipeline(model=model, kind=pipeline)
     else:
-        agent = Agent(model=model)
+        agent = BaselineAgent(model=model)
     memory = EvaluationMemory() if memory_mode == "recent" else None
     results = []
     processed_repo_urls = set()
@@ -205,9 +205,13 @@ async def run(
                 f"({100 * n_search_first / len(known):.0f}%)"
             )
 
-        for repo_url in processed_repo_urls:
-            repo_name = repo_url.split("/")[-1].replace(".git", "")
-            delete_temp_dir(os.path.join(os.path.dirname(__file__), "..", "temp", repo_name))
+        closer = getattr(agent, "aclose", None)
+        if closer is not None:
+            await closer()
+        if os.environ.get("EVAL_KEEP_REPOS", "").lower() not in ("1", "true", "yes"):
+            for repo_url in processed_repo_urls:
+                repo_name = repo_url.split("/")[-1].replace(".git", "")
+                delete_temp_dir(os.path.join(os.path.dirname(__file__), "..", "temp", repo_name))
 
 
 def main() -> None:
@@ -215,7 +219,12 @@ def main() -> None:
     parser.add_argument("--annotations", default=DEFAULT_ANNOTATIONS_PATH, help="Path to the annotations JSON file")
     parser.add_argument("--output", default=DEFAULT_OUTPUT_PATH, help="Path to write predictions JSON to")
     parser.add_argument("--limit", type=int, default=None, help="Limit the number of annotations processed (for smoke testing)")
-    parser.add_argument("--model", type=str, default="sonnet", help="Model name (sonnet, opus, haiku, fable)")
+    parser.add_argument(
+        "--model",
+        type=str,
+        default="sonnet",
+        help="Model alias (sonnet, sonnet5, opus, opus5, gpt-sol, gpt-terra, haiku) or a full model id",
+    )
     parser.add_argument(
         "--paper",
         type=int,
