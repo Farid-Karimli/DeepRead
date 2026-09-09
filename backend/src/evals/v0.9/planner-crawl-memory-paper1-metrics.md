@@ -15,7 +15,7 @@ Results for `planner-crawl-memory-paper1-metrics.json`.
 | Method accuracy (given applicable) | 70.00% (7/10) |
 | Mean duration (s) | 52.36 |
 | Mean tool calls | 11.25 |
-| Total cost (USD) | N/A |
+| Total cost (USD) | $0.3778 (estimated from token usage x published pricing) |
 | Mean input tokens | 8432 |
 | Mean output tokens | 412 |
 

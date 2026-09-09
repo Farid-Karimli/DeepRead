@@ -14,6 +14,10 @@ Results for `planner-sonnet-metrics.json`.
 | Class accuracy (given applicable) | 100.00% (9/9) |
 | Method accuracy (given applicable) | 70.00% (7/10) |
 | Mean duration (s) | 12.53 |
+| Mean tool calls | 0.00 |
+| Total cost (USD) | $0.8149 |
+| Mean input tokens | 3 |
+| Mean output tokens | 494 |
 
 ## By paper
 

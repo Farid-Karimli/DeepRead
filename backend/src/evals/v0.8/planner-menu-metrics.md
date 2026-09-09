@@ -15,7 +15,7 @@ Results for `planner-menu-metrics.json`.
 | Method accuracy (given applicable) | 59.38% (19/32) |
 | Mean duration (s) | 71.80 |
 | Mean tool calls | 0.00 |
-| Total cost (USD) | N/A |
+| Total cost (USD) | $1.5056 (estimated from token usage x published pricing) |
 | Mean input tokens | 7022 |
 | Mean output tokens | 454 |
 

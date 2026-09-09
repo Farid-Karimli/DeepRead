@@ -31,6 +31,18 @@
         "method_accuracy_given_applicable": 0.7,
         "num_method_applicable": 10
       }
+    },
+    "run_stats": {
+      "mean_duration_seconds": 12.53381979841773,
+      "mean_num_tool_calls": 0.0,
+      "total_cost_usd": 0.814916,
+      "total_cost_usd_estimated": null,
+      "total_cost_usd_combined": 0.814916,
+      "num_records_with_real_cost": 12,
+      "num_records_with_estimated_cost": 0,
+      "mean_input_tokens": 3.0,
+      "mean_output_tokens": 494.0,
+      "num_records": 12
     }
   },
   "annotations": [

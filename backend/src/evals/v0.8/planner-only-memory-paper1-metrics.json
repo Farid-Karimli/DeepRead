@@ -36,6 +36,10 @@
       "mean_duration_seconds": 11.621744319415788,
       "mean_num_tool_calls": 0.0,
       "total_cost_usd": null,
+      "total_cost_usd_estimated": 0.375456,
+      "total_cost_usd_combined": 0.375456,
+      "num_records_with_real_cost": 0,
+      "num_records_with_estimated_cost": 12,
       "mean_input_tokens": 8397.25,
       "mean_output_tokens": 406.4166666666667,
       "num_records": 12

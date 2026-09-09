@@ -15,7 +15,7 @@ Results for `planner-only-memory-paper1-metrics.json`.
 | Method accuracy (given applicable) | 40.00% (4/10) |
 | Mean duration (s) | 11.62 |
 | Mean tool calls | 0.00 |
-| Total cost (USD) | N/A |
+| Total cost (USD) | $0.3755 (estimated from token usage x published pricing) |
 | Mean input tokens | 8397 |
 | Mean output tokens | 406 |
 
