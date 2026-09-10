@@ -233,17 +233,17 @@ export default function CopilotChat({ paperId }: CopilotChatProps) {
     return (
         <aside
             className={`copilot-chat copilot-chat--${dock}`}
-            aria-label="DeepRead Copilot"
+            aria-label="Concord Copilot"
         >
             {isOpen && (
                 <section
                     id="copilot-chat-panel"
                     className="copilot-panel"
-                    aria-label="DeepRead Copilot conversation"
+                    aria-label="Concord Copilot conversation"
                 >
                     <header className="copilot-panel__header">
                         <div>
-                            <h2>DeepRead Copilot</h2>
+                            <h2>Concord Copilot</h2>
                             <p>Ask about this paper and its code</p>
                         </div>
                         <button

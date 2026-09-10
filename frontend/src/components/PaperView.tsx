@@ -72,7 +72,7 @@ const DEFAULT_MATCH_FILTER: MatchFilter = 'all';
 const MATCH_FILTER_OPTIONS: { value: MatchFilter; label: string }[] = [
     { value: 'all', label: 'Show all matches' },
     { value: 'hide', label: 'Hide all matches' },
-    { value: 'ai', label: 'Show AI matches' },
+    { value: 'ai', label: 'Show precomputed matches' },
     { value: 'my', label: 'Show matches by me' },
     { value: 'not_implemented', label: 'Show failed matches'}
 ];
@@ -220,7 +220,7 @@ function PdfPageList({
                         filepath: primarySnippet?.filepath ?? null,
                         start_line: primarySnippet?.start_line ?? null,
                         end_line: primarySnippet?.end_line ?? null,
-                        label: `AI match for ${analyzedMatch.entity_id}`,
+                        label: `Precomputed match for ${analyzedMatch.entity_id}`,
                     },
                 })
             }

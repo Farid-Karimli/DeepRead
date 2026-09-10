@@ -5,8 +5,10 @@ import pytest
 
 from src.agent_utils import (
     _merge_entities_into_matches,
+    _rank_github_urls,
     code_matches_schema,
     hydrate_code_snippet_filepaths,
+    is_placeholder_github_url,
     normalize_code_mapping_result,
     normalize_code_result_for_frontend,
     normalize_identify_result,
@@ -248,6 +250,7 @@ def test_merge_entities_into_matches():
                 "content_type": "sentence",
                 "content": "We use ResNet.",
                 "reasoning": "The model constructor instantiates ResNet50.",
+                "verdict": "implemented",
                 "code_snippets": [
                     {
                         "content": "ResNet50()",
@@ -266,6 +269,7 @@ def test_merge_entities_into_matches():
     assert row["reasoning"] == "The model constructor instantiates ResNet50."
     assert row["description"] == "Architecture choice"
     assert row["section_id"] == "sec_2"
+    assert row["verdict"] == "implemented"
     assert len(row["code_snippets"]) == 1
 
 
@@ -456,3 +460,30 @@ def test_prepare_papermage_result_for_llm_strips_boxes_and_parent_text():
     assert "box" not in section
     assert "box" not in section["sentences"][0]
     assert "box" not in llm_view["equations"][0]
+
+
+def test_rank_github_urls_puts_placeholders_last():
+    ranked = _rank_github_urls(
+        [
+            "https://github.com/ANONYMOUS/Concord.In",
+            "https://github.com/Farid-Karimli/DeepRead",
+            "https://github.com/ANONYMOUS/Concord",
+        ]
+    )
+    assert ranked[0] == "https://github.com/Farid-Karimli/DeepRead"
+    assert is_placeholder_github_url(ranked[1])
+    assert is_placeholder_github_url("https://github.com/ANONYMOUS/Concord.In.git")
+    assert not is_placeholder_github_url("https://github.com/Farid-Karimli/DeepRead")
+
+
+def test_nested_projects_keeps_first_party_backend(tmp_path: Path):
+    from src.agentic_localization.repo_map import _nested_projects
+
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "backend" / "pyproject.toml").write_text("[project]\nname='app'\n", encoding="utf-8")
+    papermage = tmp_path / "backend" / "src" / "papermage"
+    papermage.mkdir(parents=True)
+    (papermage / "pyproject.toml").write_text("[project]\nname='papermage'\n", encoding="utf-8")
+    nested = _nested_projects(tmp_path)
+    assert "backend" not in nested
+    assert "backend/src/papermage" in nested

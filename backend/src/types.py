@@ -39,6 +39,9 @@ class CodeEntityMatch(BaseModel):
     reasoning: str | None = None
     # Retained for cached analyses produced before reasoning became canonical.
     description: str | None = None
+    # From the agentic localization pipeline (implemented / not_implemented /
+    # not_applicable). Optional so older cached analyses still validate.
+    verdict: str | None = None
     code_snippets: list[CodeSnippet] = Field(default_factory=list)
 
 

@@ -37,8 +37,9 @@ def clone_repo_to_temp_dir(repo_url: str) -> str:
     repo_name = repo_url.split("/")[-1]
     repo_name = repo_name.replace(".git", "")
     repo_dir = os.path.join(os.path.dirname(__file__), "temp", repo_name)
-    if not os.path.exists(repo_dir):
-        os.makedirs(repo_dir)
+    dir_has_contents = os.path.isdir(repo_dir) and bool(os.listdir(repo_dir))
+    if not dir_has_contents:
+        os.makedirs(repo_dir, exist_ok=True)
         output = subprocess.run(["git", "clone", repo_url, repo_dir], check=True, capture_output=True)
         if output.returncode != 0:
             raise Exception(f"Failed to clone repository: {output.stderr.decode('utf-8')}")

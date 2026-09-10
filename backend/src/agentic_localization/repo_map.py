@@ -73,6 +73,11 @@ VENDOR_DIRS = {
     "submodules",
 }
 
+# Top-level package dirs that are the repo's own code even when they contain a
+# pyproject.toml / setup.py (monorepos like DeepRead's `backend/`). Nested
+# copies one level down (e.g. backend/src/papermage) stay vendored.
+FIRST_PARTY_PROJECT_ROOTS = frozenset({"backend", "src", "lib", "app"})
+
 # (role, exact path tokens, substring stems). First match wins.
 ROLE_RULES: list[tuple[Role, set[str], tuple[str, ...]]] = [
     (Role.LOSS, {"loss", "losses", "criterion", "criteria", "objective", "objectives"}, ("loss",)),
@@ -386,8 +391,11 @@ def _nested_projects(repo_path: Path) -> frozenset[str]:
     for marker in markers:
         for path in repo_path.rglob(marker):
             relative = path.parent.relative_to(repo_path).as_posix()
-            if relative != "." and not any(part in SKIP_DIRS for part in path.parts):
-                roots.add(relative)
+            if relative == "." or any(part in SKIP_DIRS for part in path.parts):
+                continue
+            if relative in FIRST_PARTY_PROJECT_ROOTS:
+                continue
+            roots.add(relative)
     return frozenset(roots)
 
 

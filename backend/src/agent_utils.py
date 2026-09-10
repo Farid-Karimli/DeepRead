@@ -245,6 +245,30 @@ def _clean_extracted_url(url: str) -> str:
     return url.strip().rstrip(".,;:)]}>")
 
 
+_PLACEHOLDER_GITHUB_OWNERS = frozenset({"anonymous", "anon", "anonymized"})
+
+
+def _github_owner(url: str) -> str:
+    parts = [p for p in urlparse(url).path.split("/") if p]
+    return parts[0] if parts else ""
+
+
+def is_placeholder_github_url(url: str) -> bool:
+    return _github_owner(url).lower() in _PLACEHOLDER_GITHUB_OWNERS
+
+
+def _rank_github_urls(urls: list[str]) -> list[str]:
+    """Prefer real owner/repo links over double-blind placeholders."""
+    unique: list[str] = []
+    seen: set[str] = set()
+    for url in urls:
+        if url in seen:
+            continue
+        seen.add(url)
+        unique.append(url)
+    return sorted(unique, key=lambda url: (is_placeholder_github_url(url), url.lower()))
+
+
 def _extract_first_json_object(text: str) -> str | None:
     start = text.find("{")
     if start == -1:
@@ -464,11 +488,14 @@ def _normalize_match_to_code_shape(item: dict) -> dict:
     }
     reasoning = item.get("reasoning")
     description = item.get("description") or item.get("section_description")
+    verdict = item.get("verdict")
     if isinstance(reasoning, str) and reasoning:
         out["reasoning"] = reasoning
     if isinstance(description, str) and description:
         # Retain the legacy field for cached analyses and older API consumers.
         out["description"] = description
+    if isinstance(verdict, str) and verdict:
+        out["verdict"] = verdict
     if isinstance(section_id, str) and section_id:
         out["section_id"] = section_id
     return out
@@ -825,11 +852,15 @@ def extract_github_urls_from_pdf(raw: bytes) -> list[str]:
     pdf_text = _extract_pdf_text(raw)
     annotation_text = "\n".join(_extract_annotation_uris(raw))
 
-    # 1 & 2: direct github.com links, text first then annotations.
-    for source in (pdf_text, annotation_text):
-        github_urls = _find_github_urls(source)
-        if github_urls:
-            return github_urls
+    # Collect github.com links from text and annotations together. Returning
+    # from the first source used to hide the real repo when a double-blind
+    # placeholder appeared in the body text (and alphabetical sort then put
+    # ANONYMOUS ahead of the actual owner).
+    github_urls = _rank_github_urls(
+        _find_github_urls(pdf_text) + _find_github_urls(annotation_text)
+    )
+    if github_urls:
+        return github_urls
 
     # 3 & 4: github.io project pages, text first then annotations. Visit each and
     # extract the backing repository (usually a "Code" button).

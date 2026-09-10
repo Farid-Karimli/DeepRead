@@ -152,7 +152,7 @@ export default function Home({ onOpenCachedPaper }: HomeProps) {
                 </div>
             </div>
             <section id="center">
-                <h1 className="home-upload__title">Analyze a Paper with DeepRead</h1>
+                <h1 className="home-upload__title">Read a Paper with Concord</h1>
                 <div className="home-papers">
                     <div className="home-papers__header">
                         <div className="home-papers__title-row">
