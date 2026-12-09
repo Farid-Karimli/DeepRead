@@ -3,7 +3,7 @@ import json
 import re
 from typing import Any
 
-from src.types import PaperMageResult
+from src.types import ContentEntity, PaperMageResult
 
 _EXCLUDE_HEADERS = re.compile(
     r"^(Introduction|Discussion|Acknowledgements?|References?|Conclusion|Related Work)s?$",
@@ -158,88 +158,55 @@ def filter_sections_for_key_identification(papermage: dict[str, Any]) -> dict[st
 
 
 def hydrate_entity_contents(
-    entities: list[dict],
+    entities: list[ContentEntity],
     canonical_papermage: dict[str, Any],
-) -> list[dict]:
-    """Attach canonical text to stage-1 entities that only carry ids."""
+) -> list[ContentEntity]:
+    """Fill in ``content`` (and a sentence's parent ``section_id``) on stage-1 entities, which carry only ids."""
     normalized = normalize_papermage_result(canonical_papermage)
+    sections = normalized.get("sections", [])
 
     for entity in entities:
-        if not isinstance(entity, dict):
-            continue
+        entity_id = entity.entity_id
 
-        entity_type = entity.get("content_type")
-        entity_id = entity.get("entity_id")
-        if not isinstance(entity_type, str) or not isinstance(entity_id, str):
-            raise ValueError(f"Invalid entity: {entity}")
-
-        if entity_type == "equation":
+        if entity.content_type == "equation":
             canonical_equation = next(
                 (eq for eq in normalized.get("equations", []) if eq.get("entity_id") == entity_id),
                 None,
             )
             if canonical_equation is None:
                 raise ValueError(f"Could not find equation {entity_id} in canonical papermage.")
-            entity["content"] = canonical_equation.get("equation_content", "")
-            continue
+            entity.content = canonical_equation.get("equation_content", "")
 
-        section_id = entity.get("section_id")
-        canonical_section = None
-        if entity_type == "sentence":
+        elif entity.content_type == "section":
             canonical_section = next(
                 (
                     sec
-                    for sec in normalized.get("sections", [])
-                    if sec.get("entity_id") == section_id
+                    for sec in sections
+                    if sec.get("entity_id") in (entity_id, entity.section_id)
                 ),
                 None,
             )
-        else:
-            canonical_section = next(
-                (
-                    sec
-                    for sec in normalized.get("sections", [])
-                    if sec.get("entity_id") == entity_id or sec.get("entity_id") == section_id
-                ),
-                None,
-            )
-        if canonical_section is None and entity_type != "sentence":
-            raise ValueError(f"Could not find section for {entity_id} in canonical papermage.")
+            if canonical_section is None:
+                raise ValueError(f"Could not find section for {entity_id} in canonical papermage.")
+            entity.content = canonical_section.get("section_content", "")
 
-        if entity_type == "section":
-            entity["content"] = canonical_section.get("section_content", "")
-        elif entity_type == "sentence":
-            canonical_sentence = None
-            if canonical_section is not None:
-                canonical_sentence = next(
-                    (
-                        sent
-                        for sent in canonical_section.get("sentences", [])
-                        if sent.get("entity_id") == entity_id
-                    ),
-                    None,
-                )
+        else:  # sentence: look in the stated parent section first, then in every section
+            parent = next((sec for sec in sections if sec.get("entity_id") == entity.section_id), None)
+            search_order = ([parent] if parent is not None else []) + sections
+            canonical_section, canonical_sentence = next(
+                (
+                    (sec, sent)
+                    for sec in search_order
+                    for sent in sec.get("sentences", [])
+                    if sent.get("entity_id") == entity_id
+                ),
+                (None, None),
+            )
             if canonical_sentence is None:
-                for sec in normalized.get("sections", []):
-                    canonical_sentence = next(
-                        (
-                            sent
-                            for sent in sec.get("sentences", [])
-                            if sent.get("entity_id") == entity_id
-                        ),
-                        None,
-                    )
-                    if canonical_sentence is not None:
-                        canonical_section = sec
-                        break
-            if canonical_sentence is None:
-                raise ValueError(
-                    f"Could not find sentence {entity_id} in canonical papermage."
-                )
-            entity["content"] = canonical_sentence.get("sentence_content", "")
-            entity.setdefault("section_id", canonical_section.get("entity_id"))
-        else:
-            raise ValueError(f"Unsupported content_type: {entity_type}")
+                raise ValueError(f"Could not find sentence {entity_id} in canonical papermage.")
+            entity.content = canonical_sentence.get("sentence_content", "")
+            if not entity.section_id:
+                entity.section_id = canonical_section.get("entity_id")
 
     return entities
 

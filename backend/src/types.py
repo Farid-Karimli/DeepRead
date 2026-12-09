@@ -27,8 +27,14 @@ class CodeSnippet(BaseModel):
 class ContentEntity(BaseModel):
     content_type: Literal["section", "sentence", "equation"]
     entity_id: str
-    content: str
+    # Stage 1 returns ids only; hydrate_entity_contents fills this from PaperMage.
+    content: str = ""
     section_id: str | None = None
+
+
+class KeyEntitiesResult(BaseModel):
+    """Stage-1 output of Agent.identify_key_sections (shape set by key_entities_schema)."""
+    entities: list[ContentEntity] = Field(min_length=1)
 
 
 class CodeEntityMatch(BaseModel):

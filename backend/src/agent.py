@@ -7,7 +7,15 @@ from uuid import uuid4
 from pathlib import Path
 from pprint import pprint
 from io import BufferedIOBase, BytesIO
-from src.types import ContentToCodeResult, PaperRecord
+from src.types import (
+    CodeEntityMatch,
+    ContentEntity,
+    ContentToCodeResult,
+    KeyEntitiesResult,
+    KeySectionsCodeResult,
+    KeySectionsResult,
+    PaperRecord,
+)
 from claude_agent_sdk import ClaudeAgentOptions, query, ResultMessage
 
 from src.agentic_localization.utils import resolve_model
@@ -16,12 +24,8 @@ from src.utils import clone_repo_to_temp_dir, delete_temp_dir, find_github_repo_
 from src.agent_utils import (
     extract_paper_info,
     key_entities_schema,
-    single_content_map_schema,
     single_code_map_schema,
-    normalize_identify_result,
-    hydrate_code_snippet_filepaths,
-    _merge_entities_into_matches,
-    _normalize_snippet_dict,
+    to_repo_relative_filepath,
     _parse_json_result,
     EventCallback
 )
@@ -53,30 +57,23 @@ logger.setLevel(logging.INFO)
 init_weave()
 
 
-def _summarize_entities(entities: list[dict], max_items: int = 8) -> list[dict]:
-    summary = [
-        {
-            "entity_id": entity.get("entity_id") or entity.get("section_id"),
-            "content_type": entity.get("content_type"),
-        }
+def _summarize_entities(entities: list[ContentEntity], max_items: int = 8) -> list[dict]:
+    summary: list[dict] = [
+        {"entity_id": entity.entity_id, "content_type": entity.content_type}
         for entity in entities[:max_items]
-        if isinstance(entity, dict)
     ]
     if len(entities) > max_items:
         summary.append({"remaining_entities": len(entities) - max_items})
     return summary
 
 
-def _section_header_for_entity(entity: dict, papermage_result: dict | None) -> str:
+def _section_header_for_entity(entity: ContentEntity, papermage_result: dict | None) -> str:
     if not isinstance(papermage_result, dict):
         return ""
-    content_type = entity.get("content_type") or "section"
-    section_id = entity.get("section_id")
-    if not isinstance(section_id, str) or not section_id:
-        if content_type == "section":
-            section_id = entity.get("entity_id")
-        else:
-            return ""
+    section_id = entity.section_id or (
+        entity.entity_id if entity.content_type == "section" else None)
+    if not section_id:
+        return ""
     for section in papermage_result.get("sections") or []:
         if isinstance(section, dict) and section.get("entity_id") == section_id:
             header = section.get("section_header")
@@ -85,7 +82,7 @@ def _section_header_for_entity(entity: dict, papermage_result: dict | None) -> s
 
 
 def _localization_context_for_entity(
-    entity: dict,
+    entity: ContentEntity,
     *,
     paper_title: str = "",
     papermage_result: dict | None = None,
@@ -93,48 +90,25 @@ def _localization_context_for_entity(
     lines: list[str] = []
     if paper_title.strip():
         lines.append(f"Paper title: {paper_title.strip()}")
-    content_type = entity.get("content_type") or "section"
-    if isinstance(content_type, str) and content_type:
-        lines.append(f"Content type: {content_type}")
+    lines.append(f"Content type: {entity.content_type}")
     header = _section_header_for_entity(entity, papermage_result)
     if header:
         lines.append(f"Section: {header}")
     return "\n".join(lines)
 
 
-def _complete_code_snippets(raw_snippets) -> list[dict]:
-    snippets: list[dict] = []
-    if not isinstance(raw_snippets, list):
-        return snippets
-    required = ("content", "filepath", "start_line", "end_line")
-    for snip in raw_snippets:
-        if not isinstance(snip, dict):
-            continue
-        row = _normalize_snippet_dict(snip)
-        if row is not None and all(key in row for key in required):
-            snippets.append(row)
-    return snippets
-
-
-def _match_from_localization(entity: dict, localized: dict) -> dict:
-    entity_id = entity.get("entity_id") or entity.get("section_id") or ""
-    content_type = entity.get("content_type") or "section"
-    content = entity.get("content") if isinstance(
-        entity.get("content"), str) else ""
-    match = {
-        "entity_id": entity_id,
-        "content_type": content_type,
-        "content": content,
-        "reasoning": localized.get("reasoning") or "",
-        "verdict": localized.get("verdict") or "",
-        "code_snippets": _complete_code_snippets(localized.get("code_snippets")),
-    }
-    section_id = entity.get("section_id")
-    if isinstance(section_id, str) and section_id:
-        match["section_id"] = section_id
-    elif content_type == "section" and isinstance(entity_id, str) and entity_id:
-        match["section_id"] = entity_id
-    return match
+def _match_from_localization(entity: ContentEntity, localized: ContentToCodeResult) -> CodeEntityMatch:
+    """Join one stage-1 entity with its stage-2 localization result."""
+    return CodeEntityMatch(
+        entity_id=entity.entity_id,
+        content_type=entity.content_type,
+        content=entity.content,
+        section_id=entity.section_id or (
+            entity.entity_id if entity.content_type == "section" else None),
+        reasoning=localized.reasoning,
+        verdict=localized.verdict,
+        code_snippets=localized.code_snippets,
+    )
 
 
 class Agent:
@@ -237,129 +211,109 @@ class Agent:
             if os.path.exists(papermage_result_path):
                 os.remove(papermage_result_path)
 
-        parsed_result = normalize_identify_result(parsed_result)
-        selected_entities = parsed_result.get(
-            "entities") if isinstance(parsed_result, dict) else None
+        if parsed_result is None:
+            raise ValueError(
+                "identify_key_sections: the model returned no parseable JSON.")
+        # Raises pydantic.ValidationError (a ValueError) on a wrong shape or zero entities.
+        result = KeyEntitiesResult.model_validate(parsed_result)
         logger.info(
-            "identify_key_sections: completed duration=%.2fs selected_entities_count=%s selected_entities_sample=%s",
+            "identify_key_sections: completed duration=%.2fs selected_entities_count=%d selected_entities_sample=%s",
             time.perf_counter() - started_at,
-            len(selected_entities) if isinstance(
-                selected_entities, list) else None,
-            _summarize_entities(selected_entities) if isinstance(
-                selected_entities, list) else None,
+            len(result.entities),
+            _summarize_entities(result.entities),
         )
-        return parsed_result
+        return result
 
     @op
     async def map_key_sections_to_code(
         self,
-        entities: list | dict,
+        entities: list[ContentEntity],
         code_path: str = None,
         on_event: EventCallback = None,
         limit: int = None,
         repo_url: str | None = None,
         paper_title: str = "",
         papermage_result: dict | None = None,
-    ) -> dict:
+    ) -> KeySectionsCodeResult:
         started_at = time.perf_counter()
         if not repo_url:
             raise ValueError(
                 "repo_url must be provided for agentic localization.")
 
-        if isinstance(entities, dict):
-            entity_list = entities.get("entities")
-            if not isinstance(entity_list, list):
-                entity_list = entities.get("sections")
-        else:
-            entity_list = entities
-
-        if not isinstance(entity_list, list):
-            entity_list = []
-
         if limit is not None:
-            entity_list = entity_list[:limit]
-        entity_count = len(entity_list)
-        if code_path is None:
-            code_path = clone_repo_to_temp_dir(repo_url)
+            entities = entities[:limit]
+        entity_count = len(entities)
+
         logger.info(
             "map_key_sections_to_code: starting planner-only pipeline repo=%s path=%s entity_count=%s entities=%s",
             repo_url,
             code_path,
             entity_count,
-            _summarize_entities(entity_list),
+            _summarize_entities(entities),
         )
 
         pipeline = self._localization_pipeline()
-        matches: list[dict] = []
-        for index, entity in enumerate(entity_list, start=1):
-            if not isinstance(entity, dict):
-                continue
-            entity_id = entity.get("entity_id") or entity.get("section_id")
-            content = entity.get("content") if isinstance(
-                entity.get("content"), str) else ""
+        matches: list[CodeEntityMatch] = []
+        for index, entity in enumerate(entities, start=1):
             logger.info(
                 "map_key_sections_to_code: entity %d/%d id=%s type=%s",
                 index,
                 entity_count,
-                entity_id,
-                entity.get("content_type"),
+                entity.entity_id,
+                entity.content_type,
             )
-            if not content.strip():
-                localized = {
-                    "reasoning": "Entity has no text content to localize.",
-                    "verdict": "not_applicable",
-                    "code_snippets": [],
-                }
+            if not entity.content.strip():
+                localized = ContentToCodeResult(
+                    reasoning="Entity has no text content to localize.",
+                    verdict="not_applicable",
+                )
             else:
                 try:
-                    localized = await pipeline.map_content_to_code(
-                        content=content,
-                        repo_url=repo_url,
-                        context=_localization_context_for_entity(
-                            entity,
-                            paper_title=paper_title,
-                            papermage_result=papermage_result,
-                        ),
+                    # The pipeline returns a dumped ContentToCodeResult plus
+                    # diagnostics (planner_candidates, process_metrics, ...);
+                    # validating keeps only the result fields.
+                    localized = ContentToCodeResult.model_validate(
+                        await pipeline.map_content_to_code(
+                            content=entity.content,
+                            repo_url=repo_url,
+                            context=_localization_context_for_entity(
+                                entity,
+                                paper_title=paper_title,
+                                papermage_result=papermage_result,
+                            ),
+                        )
                     )
                 except Exception as exc:
                     logger.exception(
                         "map_key_sections_to_code: localization failed entity_id=%s",
-                        entity_id,
+                        entity.entity_id,
                     )
-                    localized = {
-                        "reasoning": f"Localization failed: {type(exc).__name__}: {exc}",
-                        "verdict": "not_implemented",
-                        "code_snippets": [],
-                    }
-            if not isinstance(localized, dict):
-                localized = {
-                    "reasoning": "Localization returned no structured result.",
-                    "verdict": "not_implemented",
-                    "code_snippets": [],
-                }
+                    localized = ContentToCodeResult(
+                        reasoning=f"Localization failed: {type(exc).__name__}: {exc}",
+                        verdict="not_implemented",
+                    )
             match = _match_from_localization(entity, localized)
+            # Models often return absolute checkout paths; GitHub content
+            # fetches need paths relative to the repository root.
+            for snippet in match.code_snippets:
+                snippet.filepath = to_repo_relative_filepath(
+                    snippet.filepath, code_path)
             logger.info(
                 "map_key_sections_to_code: entity %d/%d id=%s verdict=%s snippets=%d",
                 index,
                 entity_count,
-                entity_id,
-                match.get("verdict"),
-                len(match.get("code_snippets") or []),
+                entity.entity_id,
+                match.verdict,
+                len(match.code_snippets),
             )
             matches.append(match)
 
-        parsed_result = {
-            "matches": matches,
-            "paper_title": paper_title,
-        }
-        parsed_result = hydrate_code_snippet_filepaths(
-            parsed_result, code_path)
         logger.info(
             "map_key_sections_to_code: completed duration=%.2fs matching_results_count=%s",
             time.perf_counter() - started_at,
             len(matches),
         )
-        return parsed_result
+        return KeySectionsCodeResult(paper_title=paper_title, matches=matches)
 
     @op
     async def map_content_to_code(
@@ -489,40 +443,20 @@ class Agent:
             papermage_result = papermage_process_result
 
         key_sections_started_at = time.perf_counter()
-        entities_result = await self.identify_key_sections(papermage_process_result=papermage_result)
-        if entities_result is None:
-            raise ValueError("No key sections found.")
-
-        entities = entities_result.get("entities") if isinstance(
-            entities_result, dict) else None
-        if not isinstance(entities, list) or len(entities) == 0:
-            raise ValueError("No key entities found.")
-
-        logger.info("analyze_paper: key sections completed duration=%.2fs",
-                    time.perf_counter() - key_sections_started_at)
-        logger.info(
-            "analyze_paper: selected key entities count=%d", len(entities))
+        key_entities = await self.identify_key_sections(papermage_process_result=papermage_result)
+        entities = key_entities.entities
+        logger.info("analyze_paper: key sections completed duration=%.2fs count=%d",
+                    time.perf_counter() - key_sections_started_at, len(entities))
 
         hydrate_entity_contents(entities, papermage_result)
 
         github_repo_url = find_github_repo_url(
             paper_raw, override_url=github_repo_url)
-        entities_result["github_repo_url"] = github_repo_url
 
-        clone_started_at = time.perf_counter()
         repo_local_dir = clone_repo_to_temp_dir(github_repo_url)
-        logger.info(
-            "analyze_paper: repo ready duration=%.2fs path=%s",
-            time.perf_counter() - clone_started_at,
-            repo_local_dir,
-        )
 
         code_mapping_started_at = time.perf_counter()
-        paper_title = ""
-        if isinstance(papermage_result, dict):
-            raw_title = papermage_result.get("paper_title")
-            if isinstance(raw_title, str):
-                paper_title = raw_title.strip()
+        paper_title = papermage_result.get("paper_title", "Not found").strip()
 
         code_result = await self.map_key_sections_to_code(
             entities=entities,
@@ -533,38 +467,22 @@ class Agent:
             on_event=on_event,
             limit=50,
         )
-        if code_result is None:
-            raise ValueError("No code result found.")
-
-        # Stage-2 hydration: models often return absolute checkout paths; GitHub
-        # API fetches require paths relative to the repository root.
-        hydrate_code_snippet_filepaths(code_result, repo_local_dir)
-
         logger.info("analyze_paper: code mapping completed duration=%.2fs",
                     time.perf_counter() - code_mapping_started_at)
 
-        cleanup_started_at = time.perf_counter()
         delete_temp_dir(repo_local_dir)
-        logger.info("analyze_paper: repo cleanup completed duration=%.2fs",
-                    time.perf_counter() - cleanup_started_at)
 
-        merged = _merge_entities_into_matches(entities_result, code_result)
-        paper_title = ""
-        if isinstance(merged, dict):
-            pt = merged.get("paper_title")
-            if isinstance(pt, str) and pt.strip():
-                paper_title = pt.strip()
         logger.info(
             "analyze_paper: completed duration=%.2fs paper_title=%s github_repo_url=%s",
             time.perf_counter() - started_at,
-            paper_title or None,
+            paper_title,
             github_repo_url,
         )
-        return {
-            "paper_title": paper_title,
-            "github_repo_url": entities_result.get("github_repo_url"),
-            "code_result": merged,
-        }
+        return KeySectionsResult(
+            paper_title=paper_title,
+            github_repo_url=github_repo_url,
+            code_result=code_result,
+        ).model_dump(mode="json")
 
 
 if __name__ == "__main__":

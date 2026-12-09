@@ -3,15 +3,12 @@ from pathlib import Path
 
 import pytest
 
+from src.agent import _match_from_localization
 from src.agent_utils import (
-    _merge_entities_into_matches,
     _rank_github_urls,
     code_matches_schema,
     hydrate_code_snippet_filepaths,
     is_placeholder_github_url,
-    normalize_code_mapping_result,
-    normalize_code_result_for_frontend,
-    normalize_identify_result,
     to_repo_relative_filepath,
 )
 from src.papermage_compat import (
@@ -22,6 +19,7 @@ from src.papermage_compat import (
     normalize_papermage_result,
     prepare_papermage_result_for_llm,
 )
+from src.types import ContentEntity, ContentToCodeResult, KeyEntitiesResult, KeySectionsCodeResult
 
 FIXTURE_SPARSE = Path(__file__).resolve().parents[2] / "tmp" / (
     "d6d8b95f1981e7d714921baec9ae080cf7dc14f3e1f249b80a7129ba5cf4076d.papermage.json"
@@ -142,21 +140,15 @@ def test_filter_sections_excludes_introduction():
     assert "abstract" in headers
 
 
-def test_normalize_identify_result_legacy_sections():
-    raw = {
-        "sections": [
-            {
-                "section_id": "sec_1",
-                "section_header": "Method",
-                "description": "Core method",
-            }
-        ]
-    }
-    out = normalize_identify_result(raw)
-    assert len(out["entities"]) == 1
-    assert out["entities"][0]["entity_id"] == "sec_1"
-    assert out["entities"][0]["content_type"] == "section"
-    assert out["entities"][0]["content"] == "Core method"
+def test_key_entities_result_rejects_empty_and_malformed_output():
+    ok = KeyEntitiesResult.model_validate(
+        {"entities": [{"content_type": "sentence", "entity_id": "sen_1", "section_id": "sec_2"}]}
+    )
+    assert ok.entities[0].content == ""  # filled later by hydrate_entity_contents
+
+    for bad in ({"entities": []}, {"sections": []}, {"entities": [{"entity_id": "x", "content_type": "figure"}]}):
+        with pytest.raises(ValueError):
+            KeyEntitiesResult.model_validate(bad)
 
 
 def test_code_match_contract_requires_correspondence_reasoning():
@@ -166,7 +158,7 @@ def test_code_match_contract_requires_correspondence_reasoning():
     assert "reasoning" in match_schema["required"]
 
 
-def test_normalize_code_mapping_result_legacy_sections():
+def test_stored_legacy_sections_migrate_to_matches():
     raw = {
         "paper_title": "Paper",
         "sections": [
@@ -185,92 +177,43 @@ def test_normalize_code_mapping_result_legacy_sections():
             }
         ],
     }
-    out = normalize_code_mapping_result(raw)
-    assert out["paper_title"] == "Paper"
-    assert len(out["matches"]) == 1
-    assert out["matches"][0]["entity_id"] == "sec_1"
-    assert out["matches"][0]["content_type"] == "section"
-    assert out["matches"][0]["description"] == "Legacy correspondence explanation"
-    assert len(out["matches"][0]["code_snippets"]) == 1
+    out = KeySectionsCodeResult.model_validate(raw)
+    assert out.paper_title == "Paper"
+    assert len(out.matches) == 1
+    assert out.matches[0].entity_id == "sec_1"
+    assert out.matches[0].content_type == "section"
+    assert out.matches[0].description == "Legacy correspondence explanation"
+    assert len(out.matches[0].code_snippets) == 1
 
 
-def test_normalize_code_mapping_result_preserves_explanations():
-    raw = {
-        "matches": [
-            {
-                "entity_id": "sen_1",
-                "content_type": "sentence",
-                "content": "We use ResNet.",
-                "reasoning": "The constructor instantiates the paper's backbone.",
-                "description": "Legacy explanation",
-                "code_snippets": [],
-            }
-        ]
-    }
-
-    out = normalize_code_mapping_result(raw)
-
-    assert out["matches"][0]["reasoning"] == (
-        "The constructor instantiates the paper's backbone."
+def test_match_from_localization_joins_entity_and_result():
+    entity = ContentEntity(
+        content_type="sentence",
+        entity_id="sen_1",
+        content="We use ResNet.",
+        section_id="sec_2",
     )
-    assert out["matches"][0]["description"] == "Legacy explanation"
+    localized = ContentToCodeResult.model_validate(
+        {
+            "reasoning": "The model constructor instantiates ResNet50.",
+            "verdict": "implemented",
+            "code_snippets": [
+                {"content": "ResNet50()", "filepath": "model.py", "start_line": 10, "end_line": 12}
+            ],
+            "planner_candidates": ["ignored diagnostics"],
+        }
+    )
+    row = _match_from_localization(entity, localized)
+    assert row.entity_id == "sen_1"
+    assert row.content_type == "sentence"
+    assert row.content == "We use ResNet."
+    assert row.section_id == "sec_2"
+    assert row.reasoning == "The model constructor instantiates ResNet50."
+    assert row.verdict == "implemented"
+    assert len(row.code_snippets) == 1
 
-
-def test_normalize_code_result_for_frontend_alias():
-    legacy = {
-        "sections": [
-            {
-                "section_id": "sec_0",
-                "code_snippets": [],
-            }
-        ]
-    }
-    out = normalize_code_result_for_frontend(legacy)
-    assert "matches" in out
-    assert out["matches"][0]["entity_id"] == "sec_0"
-
-
-def test_merge_entities_into_matches():
-    entities_result = {
-        "entities": [
-            {
-                "content_type": "sentence",
-                "entity_id": "sen_1",
-                "content": "We use ResNet.",
-                "section_id": "sec_2",
-                "description": "Architecture choice",
-            }
-        ]
-    }
-    code_result = {
-        "paper_title": "Atari-PB",
-        "matches": [
-            {
-                "entity_id": "sen_1",
-                "content_type": "sentence",
-                "content": "We use ResNet.",
-                "reasoning": "The model constructor instantiates ResNet50.",
-                "verdict": "implemented",
-                "code_snippets": [
-                    {
-                        "content": "ResNet50()",
-                        "filepath": "model.py",
-                        "start_line": 10,
-                        "end_line": 12,
-                    }
-                ],
-            }
-        ],
-    }
-    merged = _merge_entities_into_matches(entities_result, code_result)
-    assert merged["paper_title"] == "Atari-PB"
-    assert len(merged["matches"]) == 1
-    row = merged["matches"][0]
-    assert row["reasoning"] == "The model constructor instantiates ResNet50."
-    assert row["description"] == "Architecture choice"
-    assert row["section_id"] == "sec_2"
-    assert row["verdict"] == "implemented"
-    assert len(row["code_snippets"]) == 1
+    section = ContentEntity(content_type="section", entity_id="sec_3", content="Method")
+    assert _match_from_localization(section, localized).section_id == "sec_3"
 
 
 def test_to_repo_relative_filepath_strips_checkout_prefix(tmp_path: Path):
@@ -380,15 +323,15 @@ def test_hydrate_entity_contents():
         ],
     }
     entities = [
-        {"content_type": "section", "entity_id": "sec_1"},
-        {"content_type": "sentence", "entity_id": "sen_2", "section_id": "sec_1"},
-        {"content_type": "equation", "entity_id": "eq_0"},
+        ContentEntity(content_type="section", entity_id="sec_1"),
+        ContentEntity(content_type="sentence", entity_id="sen_2", section_id="sec_1"),
+        ContentEntity(content_type="equation", entity_id="eq_0"),
     ]
     hydrate_entity_contents(entities, papermage)
-    assert entities[0]["content"] == "We train a model. It uses ResNet."
-    assert entities[1]["content"] == "It uses ResNet."
-    assert entities[1]["section_id"] == "sec_1"
-    assert entities[2]["content"] == "L = x + y"
+    assert entities[0].content == "We train a model. It uses ResNet."
+    assert entities[1].content == "It uses ResNet."
+    assert entities[1].section_id == "sec_1"
+    assert entities[2].content == "L = x + y"
 
 
 def test_hydrate_entity_contents_sentence_without_section_id():
@@ -415,10 +358,10 @@ def test_hydrate_entity_contents_sentence_without_section_id():
             }
         ],
     }
-    entities = [{"content_type": "sentence", "entity_id": "sen_2"}]
+    entities = [ContentEntity(content_type="sentence", entity_id="sen_2")]
     hydrate_entity_contents(entities, papermage)
-    assert entities[0]["content"] == "It uses ResNet."
-    assert entities[0]["section_id"] == "sec_1"
+    assert entities[0].content == "It uses ResNet."
+    assert entities[0].section_id == "sec_1"
 
 
 def test_prepare_papermage_result_for_llm_strips_boxes_and_parent_text():
