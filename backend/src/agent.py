@@ -11,11 +11,9 @@ from src.types import ContentToCodeResult, PaperRecord
 from claude_agent_sdk import ClaudeAgentOptions, query, ResultMessage
 
 from src.agentic_localization.utils import resolve_model
-from src.search import search_github, brave_find_github_repo, find_verified_github_repo
-from src.utils import clone_repo_to_temp_dir, delete_temp_dir, normalize_github_repo_url, print_event
+from src.search import search_github, brave_find_github_repo
+from src.utils import clone_repo_to_temp_dir, delete_temp_dir, find_github_repo_url, print_event
 from src.agent_utils import (
-    extract_github_urls_from_pdf,
-    is_placeholder_github_url,
     extract_paper_info, 
     key_entities_schema, 
     single_content_map_schema,
@@ -488,39 +486,8 @@ class Agent:
 
         hydrate_entity_contents(entities, papermage_result)
 
-        override_url = normalize_github_repo_url(github_repo_url) if github_repo_url else None
-        if override_url:
-            github_repo_url = override_url
-            logger.info("analyze_paper: using override github URL=%s", github_repo_url)
-        else:
-            try:
-                github_candidates = extract_github_urls_from_pdf(paper_raw)
-            except ValueError:
-                github_candidates = []
-
-            github_repo_url = None
-            for candidate_url in github_candidates:
-                normalized_url = normalize_github_repo_url(candidate_url)
-                if not normalized_url:
-                    continue
-                if is_placeholder_github_url(normalized_url):
-                    logger.info(
-                        "analyze_paper: skipping placeholder github URL=%s",
-                        normalized_url,
-                    )
-                    continue
-                github_repo_url = normalized_url
-                logger.info("analyze_paper: using github URL=%s", github_repo_url)
-                break
-
-            if not github_repo_url:
-                github_repo_url = find_verified_github_repo(paper_raw)
-                logger.info("analyze_paper: using github URL (brave fallback)=%s", github_repo_url)
-
-        if github_repo_url:
-            entities_result["github_repo_url"] = github_repo_url
-        else:
-            raise ValueError("No GitHub repository URL found.")
+        github_repo_url = find_github_repo_url(paper_raw, override_url=github_repo_url)
+        entities_result["github_repo_url"] = github_repo_url
 
         clone_started_at = time.perf_counter()
         repo_local_dir = clone_repo_to_temp_dir(github_repo_url)
