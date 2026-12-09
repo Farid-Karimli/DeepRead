@@ -38,6 +38,7 @@ if str(REPO_BACKEND) not in sys.path:
     sys.path.insert(0, str(REPO_BACKEND))
 
 from src.types import PaperRecord
+from src.utils import extract_title_and_repo_url
 
 
 @dataclass(frozen=True)
@@ -88,22 +89,6 @@ def _read_input(source: str, timeout: int) -> PaperUpload:
     if not local_path.is_file():
         raise IsADirectoryError(f"Paper input is not a file: {local_path}")
     return PaperUpload(source=str(local_path), filename=local_path.name, raw=local_path.read_bytes())
-
-
-def _extract_metadata(result: dict) -> tuple[str, str]:
-    title = result.get("paper_title")
-    link = result.get("github_repo_url")
-    code_result = result.get("code_result")
-    if not link and isinstance(code_result, dict):
-        link = code_result.get("github_repo_url")
-    if not title and isinstance(code_result, dict):
-        code_title = code_result.get("paper_title")
-        if isinstance(code_title, str):
-            title = code_title
-    return (
-        title if isinstance(title, str) else "",
-        link if isinstance(link, str) else "",
-    )
 
 
 def _output_path(out_dir: Path, filename: str, paper_id: str) -> Path:
@@ -189,7 +174,7 @@ async def _analyze_one(
         on_event=print_event,
     )
 
-    title, link = _extract_metadata(result)
+    title, link = extract_title_and_repo_url(result)
     print(f"[info] paper_title={title!r}")
     print(f"[info] github_repo_url={link!r}")
     print("[step] upserting Supabase paper row...")

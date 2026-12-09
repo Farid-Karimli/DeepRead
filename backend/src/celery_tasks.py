@@ -14,7 +14,6 @@ from src.types import (
     ConversationRecord,
     CopilotMessage,
     CopilotMessageMetadata,
-    KeySectionsResult,
     PaperMappingRecord,
     PaperMageResult,
     PaperRecord,
@@ -40,6 +39,7 @@ from src.db import (
 )
 from src.config import CONTENT_TO_CODE_MEMORY_MODE, REDIS_URL
 from src.mapping_inflight import release_mapping_inflight
+from src.utils import extract_title_and_repo_url
 
 logger = logging.getLogger(__name__)
 
@@ -373,26 +373,9 @@ def analyze_paper_task(
     logger.info("paper processed.")
 
     agent = Agent()
-    analysis_result: KeySectionsResult = asyncio.run(agent.analyze_paper(file_input=paper_raw, papermage_process_result=papermage_result))
+    analysis_result: dict = asyncio.run(agent.analyze_paper(file_input=paper_raw, papermage_process_result=papermage_result))
 
-    title = ""
-    link = ""
-    if isinstance(analysis_result, dict):
-        raw_title = analysis_result.get("paper_title")
-        raw_link = analysis_result.get("github_repo_url")
-        code_result = analysis_result.get("code_result")
-        if isinstance(raw_title, str):
-            title = raw_title
-        if isinstance(raw_link, str):
-            link = raw_link
-        if not link and isinstance(code_result, dict):
-            code_link = code_result.get("github_repo_url")
-            if isinstance(code_link, str):
-                link = code_link
-        if not title and isinstance(code_result, dict):
-            code_title = code_result.get("paper_title")
-            if isinstance(code_title, str):
-                title = code_title
+    title, link = extract_title_and_repo_url(analysis_result)
 
     unified_result = {
         "analysis": analysis_result,

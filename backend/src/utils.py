@@ -49,6 +49,29 @@ def clone_repo_to_temp_dir(repo_url: str) -> str:
     return repo_dir
 
 
+def extract_title_and_repo_url(analysis_result: dict | None) -> tuple[str, str]:
+    """
+    Pull (paper_title, github_repo_url) out of an Agent.analyze_paper result.
+    The top-level keys win; the copies inside ``code_result`` are the fallback.
+    A missing or non-string value comes back as "".
+    """
+    if not isinstance(analysis_result, dict):
+        return "", ""
+    code_result = analysis_result.get("code_result")
+    sources = [analysis_result]
+    if isinstance(code_result, dict):
+        sources.append(code_result)
+
+    def first_str(key: str) -> str:
+        for source in sources:
+            value = source.get(key)
+            if isinstance(value, str) and value:
+                return value
+        return ""
+
+    return first_str("paper_title"), first_str("github_repo_url")
+
+
 def normalize_github_repo_url(repo_url: str | None) -> str | None:
     """
     Normalizes GitHub links (repo, blob, tree) to canonical clone URL.

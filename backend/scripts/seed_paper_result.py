@@ -34,22 +34,7 @@ from src.db import (  # noqa: E402
     upsert_paper,
 )
 from src.types import PaperRecord  # noqa: E402
-
-
-def _extract_metadata(result: dict) -> tuple[str | None, str | None]:
-    title = result.get("paper_title")
-    link = result.get("github_repo_url")
-    code_result = result.get("code_result") if isinstance(result, dict) else None
-    if not link and isinstance(code_result, dict):
-        link = code_result.get("github_repo_url")
-    if not title and isinstance(code_result, dict):
-        ct = code_result.get("paper_title")
-        if isinstance(ct, str):
-            title = ct
-    return (
-        title if isinstance(title, str) else None,
-        link if isinstance(link, str) else None,
-    )
+from src.utils import extract_title_and_repo_url  # noqa: E402
 
 
 def seed(pdf_path: Path, result_path: Path, papermage_result_path: Path) -> None:
@@ -75,7 +60,7 @@ def seed(pdf_path: Path, result_path: Path, papermage_result_path: Path) -> None
     if not isinstance(analysis_result, dict) or not isinstance(papermage_result, dict):
         raise SystemExit("Analysis JSON and Papermage JSON must decode to an object/dict")
 
-    title, link = _extract_metadata(analysis_result)
+    title, link = extract_title_and_repo_url(analysis_result)
     print(f"[info] paper_title={title!r}")
     print(f"[info] github_repo_url={link!r}")
 
