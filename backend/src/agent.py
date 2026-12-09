@@ -171,18 +171,6 @@ class Agent:
             )
         return self._plan_resolve_pipeline
 
-    async def _test(self) -> None:
-        prompt = "What is the capital of France?"
-        options = ClaudeAgentOptions(
-            allowed_tools=["Bash", "Glob"],
-            cwd=".",
-        )
-        result = None
-        async for message in query(prompt=prompt, options=options):
-            if isinstance(message, ResultMessage):
-                result = message.result
-        return result
-
     @op
     async def find_github_repo(self,
         paper_input: str | bytes,

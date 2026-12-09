@@ -12,9 +12,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 import uvicorn
-import asyncio
 
-from src.agent import Agent
 from src.mapping_inflight import (
     claim_mapping_inflight,
     get_mapping_inflight_task_id,
@@ -215,22 +213,6 @@ def task_status(task_id):
 def test():
     task = test_task.delay()
     return {"task_id": task.id}
-
-@app.get("/debug-env")
-async def debug_env():
-    anthropic_key = os.getenv("ANTHROPIC_API_KEY")
-    db_url = os.getenv("SUPABASE_URL")
-    db_key = os.getenv("SUPABASE_SECRET_KEY") or os.getenv("SUPABASE_KEY")
-    if anthropic_key and db_url and db_key:
-        # Just show the first 4 characters to confirm it's there
-        return {"status": "Loaded", "prefix": f"{anthropic_key[:4]}...", "db_url": f"{db_url[:4]}...", "db_key": f"{db_key[:4]}..."}
-    return {"status": "Not Found"}
-
-@app.get("/test-claude-code")
-def test_claude_code():
-    agent = Agent()
-    result = asyncio.run(agent._test_claude_code())
-    return {"result": result}
 
 ###################################
 ##### Users #######################
@@ -505,10 +487,7 @@ def get_paper_by_id(paper_id: str):
 
 @app.post("/analyze")
 def analyze_paper(file: UploadFile = File(...)): 
-    if not file.file:
-        raw = download_file(file.link)
-    else:
-        raw = file.file.read()
+    raw = file.file.read()
     paper_id = hashlib.sha256(raw).hexdigest()
     filename = file.filename
 
@@ -542,10 +521,7 @@ def download_file(link: str) -> Response:
 
 @app.post("/process_pdf")
 def process_pdf(file: UploadFile = File(...)):
-    if not file.file:
-        raw = download_file(file.link)
-    else:
-        raw = file.file.read()
+    raw = file.file.read()
     task = process_pdf_task.delay(
         file_raw=raw
     )
