@@ -14,15 +14,15 @@ from src.agentic_localization.utils import resolve_model
 from src.search import search_github, brave_find_github_repo
 from src.utils import clone_repo_to_temp_dir, delete_temp_dir, find_github_repo_url, print_event
 from src.agent_utils import (
-    extract_paper_info, 
-    key_entities_schema, 
+    extract_paper_info,
+    key_entities_schema,
     single_content_map_schema,
     single_code_map_schema,
     normalize_identify_result,
     hydrate_code_snippet_filepaths,
     _merge_entities_into_matches,
     _normalize_snippet_dict,
-    _parse_json_result, 
+    _parse_json_result,
     EventCallback
 )
 from src.papermage_compat import hydrate_entity_contents, prepare_papermage_result_for_llm
@@ -65,6 +65,8 @@ def _summarize_entities(entities: list[dict], max_items: int = 8) -> list[dict]:
     if len(entities) > max_items:
         summary.append({"remaining_entities": len(entities) - max_items})
     return summary
+
+
 def _section_header_for_entity(entity: dict, papermage_result: dict | None) -> str:
     if not isinstance(papermage_result, dict):
         return ""
@@ -117,7 +119,8 @@ def _complete_code_snippets(raw_snippets) -> list[dict]:
 def _match_from_localization(entity: dict, localized: dict) -> dict:
     entity_id = entity.get("entity_id") or entity.get("section_id") or ""
     content_type = entity.get("content_type") or "section"
-    content = entity.get("content") if isinstance(entity.get("content"), str) else ""
+    content = entity.get("content") if isinstance(
+        entity.get("content"), str) else ""
     match = {
         "entity_id": entity_id,
         "content_type": content_type,
@@ -143,7 +146,8 @@ class Agent:
     planner (planner-only: file/symbol candidates resolved to whole-symbol
     spans, no crawl resolver).
     """
-    def __init__(self, model: str = "sonnet", 
+
+    def __init__(self, model: str = "sonnet",
                  stream_events: bool = False,
                  temperature: float = 0.0):
         # Resolve aliases (sonnet/opus/haiku/opus5/...) to a full model id up
@@ -171,25 +175,27 @@ class Agent:
 
     @op
     async def find_github_repo(self,
-        paper_input: str | bytes,
-    ) -> str:
+                               paper_input: str | bytes,
+                               ) -> str:
 
         paper_info = extract_paper_info(paper_input)
         paper_info = extract_paper_info(paper_input)
         title = paper_info.get("title")
         authors = paper_info.get("authors")
-        logger.info(f"Finding GitHub repository for paper: {title} by {authors}")
+        logger.info(
+            f"Finding GitHub repository for paper: {title} by {authors}")
         return brave_find_github_repo(paper_title=title, paper_authors=authors, deep_search=True)
 
     @op
     async def identify_key_sections(
-        self, 
+        self,
         papermage_process_result: dict,
         on_event: EventCallback = None
     ):
         started_at = time.perf_counter()
 
-        papermage_llm = prepare_papermage_result_for_llm(papermage_process_result)
+        papermage_llm = prepare_papermage_result_for_llm(
+            papermage_process_result)
         logger.info(
             "identify_key_sections: prepared candidate sections count=%d",
             len(papermage_llm.get("sections", [])),
@@ -213,8 +219,8 @@ class Agent:
                 output_format={
                     "type": "json_schema",
                     "json_schema": key_entities_schema
-                    },
-                )
+                },
+            )
 
             parsed_result = None
             async for message in query(prompt=prompt, options=agent_options):
@@ -222,20 +228,25 @@ class Agent:
                 if isinstance(message, ResultMessage):
                     parsed_result = _parse_json_result(message.result)
                     if parsed_result is None:
-                        cleaned = message.result.replace("```json", "").replace("```", "").strip()
-                        logger.warning("identify_key_sections: failed to parse JSON result raw=%s", cleaned)
+                        cleaned = message.result.replace(
+                            "```json", "").replace("```", "").strip()
+                        logger.warning(
+                            "identify_key_sections: failed to parse JSON result raw=%s", cleaned)
                         parsed_result = None
         finally:
             if os.path.exists(papermage_result_path):
                 os.remove(papermage_result_path)
 
         parsed_result = normalize_identify_result(parsed_result)
-        selected_entities = parsed_result.get("entities") if isinstance(parsed_result, dict) else None
+        selected_entities = parsed_result.get(
+            "entities") if isinstance(parsed_result, dict) else None
         logger.info(
             "identify_key_sections: completed duration=%.2fs selected_entities_count=%s selected_entities_sample=%s",
             time.perf_counter() - started_at,
-            len(selected_entities) if isinstance(selected_entities, list) else None,
-            _summarize_entities(selected_entities) if isinstance(selected_entities, list) else None,
+            len(selected_entities) if isinstance(
+                selected_entities, list) else None,
+            _summarize_entities(selected_entities) if isinstance(
+                selected_entities, list) else None,
         )
         return parsed_result
 
@@ -252,7 +263,8 @@ class Agent:
     ) -> dict:
         started_at = time.perf_counter()
         if not repo_url:
-            raise ValueError("repo_url must be provided for agentic localization.")
+            raise ValueError(
+                "repo_url must be provided for agentic localization.")
 
         if isinstance(entities, dict):
             entity_list = entities.get("entities")
@@ -283,7 +295,8 @@ class Agent:
             if not isinstance(entity, dict):
                 continue
             entity_id = entity.get("entity_id") or entity.get("section_id")
-            content = entity.get("content") if isinstance(entity.get("content"), str) else ""
+            content = entity.get("content") if isinstance(
+                entity.get("content"), str) else ""
             logger.info(
                 "map_key_sections_to_code: entity %d/%d id=%s type=%s",
                 index,
@@ -339,14 +352,14 @@ class Agent:
             "matches": matches,
             "paper_title": paper_title,
         }
-        parsed_result = hydrate_code_snippet_filepaths(parsed_result, code_path)
+        parsed_result = hydrate_code_snippet_filepaths(
+            parsed_result, code_path)
         logger.info(
             "map_key_sections_to_code: completed duration=%.2fs matching_results_count=%s",
             time.perf_counter() - started_at,
             len(matches),
         )
         return parsed_result
-
 
     @op
     async def map_content_to_code(
@@ -385,7 +398,7 @@ class Agent:
 
     @op
     async def map_code_to_content(
-        self, 
+        self,
         code: str,
         paper_record: PaperRecord = None,
     ):
@@ -423,8 +436,10 @@ class Agent:
                 if isinstance(message, ResultMessage):
                     parsed_result = _parse_json_result(message.result)
                     if parsed_result is None:
-                        cleaned = message.result.replace("```json", "").replace("```", "").strip()
-                        logger.warning("map_code_to_content: failed to parse JSON result raw=%s", cleaned)
+                        cleaned = message.result.replace(
+                            "```json", "").replace("```", "").strip()
+                        logger.warning(
+                            "map_code_to_content: failed to parse JSON result raw=%s", cleaned)
                         parsed_result = None
 
             if isinstance(parsed_result, dict):
@@ -434,7 +449,6 @@ class Agent:
         finally:
             if os.path.exists(path):
                 os.remove(path)
-
 
     @op
     async def analyze_paper(
@@ -448,7 +462,8 @@ class Agent:
         Analyzes paper content for processing.
         """
         started_at = time.perf_counter()
-        logger.info("analyze_paper: starting file_input_type=%s", type(file_input).__name__)
+        logger.info("analyze_paper: starting file_input_type=%s",
+                    type(file_input).__name__)
         if isinstance(file_input, (str, Path)):
             paper_raw = Path(file_input).read_bytes()
         elif isinstance(file_input, bytes):
@@ -467,7 +482,8 @@ class Agent:
             logger.info(
                 "analyze_paper: papermage completed duration=%.2fs section_count=%d",
                 time.perf_counter() - papermage_started_at,
-                len(papermage_result.get("sections", [])) if isinstance(papermage_result, dict) else 0,
+                len(papermage_result.get("sections", [])) if isinstance(
+                    papermage_result, dict) else 0,
             )
         else:
             papermage_result = papermage_process_result
@@ -477,16 +493,20 @@ class Agent:
         if entities_result is None:
             raise ValueError("No key sections found.")
 
-        entities = entities_result.get("entities") if isinstance(entities_result, dict) else None
+        entities = entities_result.get("entities") if isinstance(
+            entities_result, dict) else None
         if not isinstance(entities, list) or len(entities) == 0:
             raise ValueError("No key entities found.")
-        
-        logger.info("analyze_paper: key sections completed duration=%.2fs", time.perf_counter() - key_sections_started_at)
-        logger.info("analyze_paper: selected key entities count=%d", len(entities))
+
+        logger.info("analyze_paper: key sections completed duration=%.2fs",
+                    time.perf_counter() - key_sections_started_at)
+        logger.info(
+            "analyze_paper: selected key entities count=%d", len(entities))
 
         hydrate_entity_contents(entities, papermage_result)
 
-        github_repo_url = find_github_repo_url(paper_raw, override_url=github_repo_url)
+        github_repo_url = find_github_repo_url(
+            paper_raw, override_url=github_repo_url)
         entities_result["github_repo_url"] = github_repo_url
 
         clone_started_at = time.perf_counter()
@@ -519,12 +539,14 @@ class Agent:
         # Stage-2 hydration: models often return absolute checkout paths; GitHub
         # API fetches require paths relative to the repository root.
         hydrate_code_snippet_filepaths(code_result, repo_local_dir)
-        
-        logger.info("analyze_paper: code mapping completed duration=%.2fs", time.perf_counter() - code_mapping_started_at)
+
+        logger.info("analyze_paper: code mapping completed duration=%.2fs",
+                    time.perf_counter() - code_mapping_started_at)
 
         cleanup_started_at = time.perf_counter()
         delete_temp_dir(repo_local_dir)
-        logger.info("analyze_paper: repo cleanup completed duration=%.2fs", time.perf_counter() - cleanup_started_at)
+        logger.info("analyze_paper: repo cleanup completed duration=%.2fs",
+                    time.perf_counter() - cleanup_started_at)
 
         merged = _merge_entities_into_matches(entities_result, code_result)
         paper_title = ""
@@ -550,11 +572,12 @@ if __name__ == "__main__":
 
     with open(f"./pretraining-papermage.json", 'r') as papermage_file:
         papermage_result = json.load(papermage_file)
-        
+
     with open(f"./papers/pretraining-rl.pdf", 'rb') as paper_file:
         paper_raw = paper_file.read()
 
-    final_result = asyncio.run(agent.analyze_paper(file_input=paper_raw, papermage_process_result=papermage_result))
-        
+    final_result = asyncio.run(agent.analyze_paper(
+        file_input=paper_raw, papermage_process_result=papermage_result))
+
     with open(f"./pretraining-rl.analyze_paper.final-result.json", 'w') as f:
         json.dump(final_result, f, indent=4)
