@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import time
-from uuid import uuid4
 
 from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
 
@@ -46,16 +45,12 @@ class ClaudeBaselineAgent:
         top_k: int = 5,
         memory_hints: list[dict] | None = None,
     ) -> ContentToCodeResult:
-        if isinstance(content, str):
-            content_input = content
-        else:
-            with open(f"./temp/{uuid4()}.png") as image_file:
-                image_file.write(content)
-            content_input = image_file
+        if not isinstance(content, str):
+            raise TypeError("The baseline only supports str content")
 
         local_code_path = clone_repo_to_temp_dir(repo_url)
         prompt = build_single_content_to_code_mapping_prompt(
-            content=content_input,
+            content=content,
             repo_path=local_code_path,
             context=context,
             memory_hints=memory_hints,
