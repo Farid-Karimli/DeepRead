@@ -147,21 +147,19 @@ def build_memory_hint_section(memory_hints: list[dict] | None) -> str:
 
 
 def build_single_content_to_code_mapping_prompt(
-    content: str | Path,
+    content: str,
     repo_path: Path,
     context: str,
     memory_hints: list[dict] | None = None,
 ):
 
-    if isinstance(content, str): # Piece of text
-        memory_section = build_memory_hint_section(memory_hints)
+    memory_section = build_memory_hint_section(memory_hints)
 
-        return f"""
+    return f"""
             Map the provided piece of content from a scientific research paper to relevant code
             snippets in its associated code repository, OR determine that no such code exists.
 
-            The content could be text or a path to an image. The local path to the repository
-            will be provided. You may also be given surrounding context (nearby text, a caption,
+            The local path to the repository will be provided. You may also be given surrounding context (nearby text, a caption,
             or the paper abstract) to help disambiguate the selection.
 
             ## Content ##
