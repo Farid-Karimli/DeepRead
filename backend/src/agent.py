@@ -199,33 +199,37 @@ class Agent:
 
         papermage_result_path = f"./tmp/{uuid4()}.papermage.json"
         os.makedirs("./tmp", exist_ok=True)
-        with open(papermage_result_path, "w") as f:
-            json.dump(papermage_llm, f, ensure_ascii=False, indent=2)
+        try:
+            with open(papermage_result_path, "w") as f:
+                json.dump(papermage_llm, f, ensure_ascii=False, indent=2)
 
-        prompt = build_identify_key_sections_prompt(
-            papermage_result_path=papermage_result_path,
-        )
-
-        agent_options = ClaudeAgentOptions(
-            model=self.model,
-            allowed_tools=["ReadFile", "Read", "Agent"],
-            include_partial_messages=True,
-            cwd=".",
-            output_format={
-                "type": "json_schema",
-                "json_schema": key_entities_schema
-                },
+            prompt = build_identify_key_sections_prompt(
+                papermage_result_path=papermage_result_path,
             )
 
-        parsed_result = None
-        async for message in query(prompt=prompt, options=agent_options):
+            agent_options = ClaudeAgentOptions(
+                model=self.model,
+                allowed_tools=["ReadFile", "Read", "Agent"],
+                include_partial_messages=True,
+                cwd=".",
+                output_format={
+                    "type": "json_schema",
+                    "json_schema": key_entities_schema
+                    },
+                )
 
-            if isinstance(message, ResultMessage):
-                parsed_result = _parse_json_result(message.result)
-                if parsed_result is None:
-                    cleaned = message.result.replace("```json", "").replace("```", "").strip()
-                    logger.warning("identify_key_sections: failed to parse JSON result raw=%s", cleaned)
-                    parsed_result = None
+            parsed_result = None
+            async for message in query(prompt=prompt, options=agent_options):
+
+                if isinstance(message, ResultMessage):
+                    parsed_result = _parse_json_result(message.result)
+                    if parsed_result is None:
+                        cleaned = message.result.replace("```json", "").replace("```", "").strip()
+                        logger.warning("identify_key_sections: failed to parse JSON result raw=%s", cleaned)
+                        parsed_result = None
+        finally:
+            if os.path.exists(papermage_result_path):
+                os.remove(papermage_result_path)
 
         parsed_result = normalize_identify_result(parsed_result)
         selected_entities = parsed_result.get("entities") if isinstance(parsed_result, dict) else None
@@ -235,7 +239,6 @@ class Agent:
             len(selected_entities) if isinstance(selected_entities, list) else None,
             _summarize_entities(selected_entities) if isinstance(selected_entities, list) else None,
         )
-        os.remove(papermage_result_path)
         return parsed_result
 
     @op
