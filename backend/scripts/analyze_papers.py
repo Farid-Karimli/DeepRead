@@ -191,7 +191,7 @@ async def _analyze_one(
 
     unified_result = {
         "analysis": result,
-        "processed": papermage_result,
+        "processed": papermage_result.model_dump(mode="json"),
     }
     out_path = _output_path(out_dir, upload.filename, paper_id)
     out_path.write_text(json.dumps(unified_result, indent=2, ensure_ascii=False), encoding="utf-8")

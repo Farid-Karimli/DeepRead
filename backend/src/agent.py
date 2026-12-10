@@ -14,6 +14,7 @@ from src.types import (
     KeyEntitiesResult,
     KeySectionsCodeResult,
     KeySectionsResult,
+    PaperMageResult,
     PaperRecord,
 )
 from claude_agent_sdk import ClaudeAgentOptions, query, ResultMessage
@@ -67,17 +68,14 @@ def _summarize_entities(entities: list[ContentEntity], max_items: int = 8) -> li
     return summary
 
 
-def _section_header_for_entity(entity: ContentEntity, papermage_result: dict | None) -> str:
-    if not isinstance(papermage_result, dict):
-        return ""
+def _section_header_for_entity(entity: ContentEntity, papermage_result: PaperMageResult | None) -> str:
     section_id = entity.section_id or (
         entity.entity_id if entity.content_type == "section" else None)
-    if not section_id:
+    if papermage_result is None or not section_id:
         return ""
-    for section in papermage_result.get("sections") or []:
-        if isinstance(section, dict) and section.get("entity_id") == section_id:
-            header = section.get("section_header")
-            return header.strip() if isinstance(header, str) else ""
+    for section in papermage_result.sections:
+        if section.entity_id == section_id:
+            return section.section_header.strip()
     return ""
 
 
@@ -85,7 +83,7 @@ def _localization_context_for_entity(
     entity: ContentEntity,
     *,
     paper_title: str = "",
-    papermage_result: dict | None = None,
+    papermage_result: PaperMageResult | None = None,
 ) -> str:
     lines: list[str] = []
     if paper_title.strip():
@@ -163,7 +161,7 @@ class Agent:
     @op
     async def identify_key_sections(
         self,
-        papermage_process_result: dict,
+        papermage_process_result: PaperMageResult,
         on_event: EventCallback = None
     ):
         started_at = time.perf_counter()
@@ -233,7 +231,7 @@ class Agent:
         limit: int = None,
         repo_url: str | None = None,
         paper_title: str = "",
-        papermage_result: dict | None = None,
+        papermage_result: PaperMageResult | None = None,
     ) -> KeySectionsCodeResult:
         started_at = time.perf_counter()
         if not repo_url:
@@ -408,7 +406,7 @@ class Agent:
     async def analyze_paper(
         self,
         file_input: bytes | str | Path | BufferedIOBase,
-        papermage_process_result: dict = None,
+        papermage_process_result: PaperMageResult | None = None,
         on_event: EventCallback = None,
         github_repo_url: str | None = None,
     ) -> dict:
@@ -436,8 +434,7 @@ class Agent:
             logger.info(
                 "analyze_paper: papermage completed duration=%.2fs section_count=%d",
                 time.perf_counter() - papermage_started_at,
-                len(papermage_result.get("sections", [])) if isinstance(
-                    papermage_result, dict) else 0,
+                len(papermage_result.sections),
             )
         else:
             papermage_result = papermage_process_result
@@ -456,7 +453,7 @@ class Agent:
         repo_local_dir = clone_repo_to_temp_dir(github_repo_url)
 
         code_mapping_started_at = time.perf_counter()
-        paper_title = papermage_result.get("paper_title", "Not found").strip()
+        paper_title = papermage_result.paper_title.strip()
 
         code_result = await self.map_key_sections_to_code(
             entities=entities,
@@ -489,7 +486,8 @@ if __name__ == "__main__":
     agent = Agent()
 
     with open(f"./pretraining-papermage.json", 'r') as papermage_file:
-        papermage_result = json.load(papermage_file)
+        papermage_result = PaperMageResult.model_validate(
+            json.load(papermage_file))
 
     with open(f"./papers/pretraining-rl.pdf", 'rb') as paper_file:
         paper_raw = paper_file.read()

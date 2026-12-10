@@ -1,7 +1,4 @@
-import copy
-import json
 import re
-from typing import Any
 
 from src.types import ContentEntity, PaperMageResult
 
@@ -9,8 +6,6 @@ _EXCLUDE_HEADERS = re.compile(
     r"^(Introduction|Discussion|Acknowledgements?|References?|Conclusion|Related Work)s?$",
     re.IGNORECASE,
 )
-
-_DEFAULT_BOX = {"page": 0, "l": 0.0, "t": 0.0, "w": 0.0, "h": 0.0}
 
 
 def is_noise_span_text(text: str) -> bool:
@@ -39,191 +34,87 @@ def is_noise_span_text(text: str) -> bool:
     return False
 
 
-def filter_noise_spans_from_papermage(papermage: dict[str, Any]) -> dict[str, Any]:
-    """Remove noisy sentences/paragraphs from each section."""
-    for section in papermage.get("sections", []):
-        if not isinstance(section, dict):
-            continue
-        section["sentences"] = [
-            s for s in section.get("sentences", [])
-            if isinstance(s, dict) and not is_noise_span_text(s.get("sentence_content", ""))
+def filter_noise_spans_from_papermage(papermage: PaperMageResult) -> PaperMageResult:
+    """Remove noisy sentences/paragraphs from each section, in place."""
+    for section in papermage.sections:
+        section.sentences = [
+            s for s in section.sentences if not is_noise_span_text(s.sentence_content)
         ]
-        section["paragraphs"] = [
-            p for p in section.get("paragraphs", [])
-            if isinstance(p, dict) and not is_noise_span_text(p.get("paragraph_content", ""))
+        section.paragraphs = [
+            p for p in section.paragraphs if not is_noise_span_text(p.paragraph_content)
         ]
     return papermage
 
 
-def _default_nested_lists(section: dict) -> dict:
-    out = dict(section)
-    out.setdefault("paragraphs", [])
-    out.setdefault("sentences", [])
-    return out
-
-
-def _legacy_entity_to_section(entity: dict) -> dict | None:
-    header = entity.get("section_header")
-    if not isinstance(header, str) or not header.strip():
-        return None
-    entity_id = entity.get("entity_id") or entity.get("section_id")
-    if not isinstance(entity_id, str) or not entity_id:
-        entity_id = f"sec_legacy_{hash(header) & 0xFFFF}"
-    box = entity.get("box") if isinstance(entity.get("box"), dict) else _DEFAULT_BOX
-    page_index = entity.get("page_index")
-    if not isinstance(page_index, int):
-        page_index = box.get("page", 0)
-    return {
-        "entity_id": entity_id,
-        "section_header": header,
-        "section_content": entity.get("section_content") or entity.get("content") or "",
-        "page_index": page_index,
-        "box": box,
-        "paragraphs": entity.get("paragraphs") or [],
-        "sentences": entity.get("sentences") or [],
-    }
-
-
-def normalize_papermage_result(raw: dict[str, Any]) -> dict[str, Any]:
-    """Return PaperMageResult-shaped dict from new or legacy input."""
-    if not isinstance(raw, dict):
-        raise TypeError(f"Expected dict papermage result, got {type(raw).__name__}")
-
-    payload: dict[str, Any]
-
-    if isinstance(raw.get("sections"), list):
-        payload = {
-            "paper_title": raw.get("paper_title") or "Untitled",
-            "n_pages": raw.get("n_pages") or 0,
-            "equations": raw.get("equations") if isinstance(raw.get("equations"), list) else [],
-            "sections": [_default_nested_lists(s) for s in raw["sections"] if isinstance(s, dict)],
-        }
-    elif isinstance(raw.get("entities"), list):
-        sections = []
-        for entity in raw["entities"]:
-            if not isinstance(entity, dict):
-                continue
-            section = _legacy_entity_to_section(entity)
-            if section is not None:
-                sections.append(section)
-        payload = {
-            "paper_title": raw.get("paper_title") or "Untitled",
-            "n_pages": raw.get("n_pages") or 0,
-            "equations": raw.get("equations") if isinstance(raw.get("equations"), list) else [],
-            "sections": sections,
-        }
-    else:
-        payload = {
-            "paper_title": raw.get("paper_title") or "Untitled",
-            "n_pages": raw.get("n_pages") or 0,
-            "equations": [],
-            "sections": [],
-        }
-
-    validated = PaperMageResult.model_validate(payload)
-    return filter_noise_spans_from_papermage(validated.model_dump())
-
-
-def filter_sections_for_key_identification(papermage: dict[str, Any]) -> dict[str, Any]:
-    """
-    Return papermage copy with LLM-needed fields removed from sections[]. 
-    Fields removed: box, paragraphs, section_content.
-    Sentences are modified to remove the section header from the sentence content.
-    """
-    normalized = normalize_papermage_result(papermage)
-    filtered = copy.deepcopy(normalized)
-    kept = []
-    for section in filtered.get("sections", []):
-        if not isinstance(section, dict):
-            continue
-        header = section.get("section_header")
-        if not isinstance(header, str):
-            continue
-        if _EXCLUDE_HEADERS.match(header.strip()):
-            continue
-
-        section.pop("box", None)
-        section.pop("section_content", None)
-
-        section.pop("paragraphs", None)
-        
-        for sentence in section.get("sentences", []):
-            sentence.pop("box", None)
-            sentence['sentence_content'] = sentence['sentence_content'].replace(header.strip(), "")
-
-        kept.append(section)
-
-    filtered["sections"] = kept
-    return filtered
-
-
 def hydrate_entity_contents(
     entities: list[ContentEntity],
-    canonical_papermage: dict[str, Any],
+    papermage: PaperMageResult,
 ) -> list[ContentEntity]:
     """Fill in ``content`` (and a sentence's parent ``section_id``) on stage-1 entities, which carry only ids."""
-    normalized = normalize_papermage_result(canonical_papermage)
-    sections = normalized.get("sections", [])
+    sections = papermage.sections
 
     for entity in entities:
         entity_id = entity.entity_id
 
         if entity.content_type == "equation":
-            canonical_equation = next(
-                (eq for eq in normalized.get("equations", []) if eq.get("entity_id") == entity_id),
-                None,
-            )
-            if canonical_equation is None:
+            equation = next((eq for eq in papermage.equations if eq.entity_id == entity_id), None)
+            if equation is None:
                 raise ValueError(f"Could not find equation {entity_id} in canonical papermage.")
-            entity.content = canonical_equation.get("equation_content", "")
+            entity.content = equation.equation_content
 
         elif entity.content_type == "section":
-            canonical_section = next(
-                (
-                    sec
-                    for sec in sections
-                    if sec.get("entity_id") in (entity_id, entity.section_id)
-                ),
+            section = next(
+                (sec for sec in sections if sec.entity_id in (entity_id, entity.section_id)),
                 None,
             )
-            if canonical_section is None:
+            if section is None:
                 raise ValueError(f"Could not find section for {entity_id} in canonical papermage.")
-            entity.content = canonical_section.get("section_content", "")
+            entity.content = section.section_content
 
         else:  # sentence: look in the stated parent section first, then in every section
-            parent = next((sec for sec in sections if sec.get("entity_id") == entity.section_id), None)
+            parent = next((sec for sec in sections if sec.entity_id == entity.section_id), None)
             search_order = ([parent] if parent is not None else []) + sections
-            canonical_section, canonical_sentence = next(
+            section, sentence = next(
                 (
                     (sec, sent)
                     for sec in search_order
-                    for sent in sec.get("sentences", [])
-                    if sent.get("entity_id") == entity_id
+                    for sent in sec.sentences
+                    if sent.entity_id == entity_id
                 ),
                 (None, None),
             )
-            if canonical_sentence is None:
+            if sentence is None:
                 raise ValueError(f"Could not find sentence {entity_id} in canonical papermage.")
-            entity.content = canonical_sentence.get("sentence_content", "")
+            entity.content = sentence.sentence_content
             if not entity.section_id:
-                entity.section_id = canonical_section.get("entity_id")
+                entity.section_id = section.entity_id
 
     return entities
 
 
-def prepare_papermage_result_for_llm(canonical_papermage: dict[str, Any]) -> dict[str, Any]:
-    if isinstance(canonical_papermage, PaperMageResult):
-        canonical_papermage = canonical_papermage.model_dump()
-    normalized = normalize_papermage_result(canonical_papermage)
-    filtered = filter_sections_for_key_identification(normalized)
-    for equation in filtered.get("equations", []):
-        if isinstance(equation, dict):
-            equation.pop("box", None)
-    return filtered
-
-if __name__ == "__main__":
-    with open("pretraining-rl.papermage-full.json", "r") as f:
-        papermage = json.load(f)
-    filtered = prepare_papermage_result_for_llm(papermage)
-    with open("pretraining-rl.papermage-llm.json", "w") as f:
-        json.dump(filtered, f, ensure_ascii=False, indent=2)
+def prepare_papermage_result_for_llm(papermage: PaperMageResult) -> dict:
+    """
+    The view of a PaperMage result that the key-section LLM reads, as a plain dict
+    for writing to JSON: boxes, section_content and paragraphs are dropped, sections
+    like Introduction/References are skipped, and each section header is removed
+    from its sentences.
+    """
+    view = papermage.model_dump(exclude={
+        "equations": {"__all__": {"box": True}},
+        "sections": {"__all__": {
+            "box": True,
+            "section_content": True,
+            "paragraphs": True,
+            "sentences": {"__all__": {"box": True}},
+        }},
+    })
+    kept = []
+    for section in view["sections"]:
+        header = section["section_header"].strip()
+        if _EXCLUDE_HEADERS.match(header):
+            continue
+        for sentence in section["sentences"]:
+            sentence["sentence_content"] = sentence["sentence_content"].replace(header, "")
+        kept.append(section)
+    view["sections"] = kept
+    return view

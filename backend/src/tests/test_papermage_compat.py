@@ -13,17 +13,18 @@ from src.agent_utils import (
 )
 from src.papermage_compat import (
     filter_noise_spans_from_papermage,
-    filter_sections_for_key_identification,
     hydrate_entity_contents,
     is_noise_span_text,
-    normalize_papermage_result,
     prepare_papermage_result_for_llm,
 )
-from src.types import ContentEntity, ContentToCodeResult, KeyEntitiesResult, KeySectionsCodeResult
-
-FIXTURE_SPARSE = Path(__file__).resolve().parents[2] / "tmp" / (
-    "d6d8b95f1981e7d714921baec9ae080cf7dc14f3e1f249b80a7129ba5cf4076d.papermage.json"
+from src.types import (
+    ContentEntity,
+    ContentToCodeResult,
+    KeyEntitiesResult,
+    KeySectionsCodeResult,
+    PaperMageResult,
 )
+
 
 
 def test_is_noise_span_text():
@@ -38,7 +39,7 @@ def test_is_noise_span_text():
 
 
 def test_filter_noise_spans_from_papermage():
-    papermage = {
+    papermage = PaperMageResult.model_validate({
         "paper_title": "T",
         "n_pages": 1,
         "equations": [],
@@ -58,48 +59,14 @@ def test_filter_noise_spans_from_papermage():
                 "paragraphs": [],
             }
         ],
-    }
+    })
     filtered = filter_noise_spans_from_papermage(papermage)
-    assert len(filtered["sections"][0]["sentences"]) == 1
-    assert filtered["sections"][0]["sentences"][0]["entity_id"] == "sen_1"
+    assert len(filtered.sections[0].sentences) == 1
+    assert filtered.sections[0].sentences[0].entity_id == "sen_1"
 
 
-def test_normalize_sparse_papermage_fixture():
-    if not FIXTURE_SPARSE.exists():
-        pytest.skip("sparse papermage fixture not present")
-    raw = json.loads(FIXTURE_SPARSE.read_text(encoding="utf-8"))
-    normalized = normalize_papermage_result(raw)
-    assert "sections" in normalized
-    assert isinstance(normalized["sections"], list)
-    assert len(normalized["sections"]) > 0
-    first = normalized["sections"][0]
-    assert first["paragraphs"] == []
-    assert first["sentences"] == []
-    assert normalized["equations"] == []
-
-
-def test_normalize_legacy_flat_entities():
-    legacy = {
-        "paper_title": "Legacy",
-        "n_pages": 1,
-        "entities": [
-            {
-                "entity_id": "sec_0",
-                "section_header": "3. Method",
-                "section_content": "We propose a method.",
-                "page_index": 0,
-                "box": {"page": 0, "l": 0.1, "t": 0.2, "w": 0.3, "h": 0.4},
-            }
-        ],
-    }
-    normalized = normalize_papermage_result(legacy)
-    assert len(normalized["sections"]) == 1
-    assert normalized["sections"][0]["entity_id"] == "sec_0"
-    assert normalized["sections"][0]["section_header"] == "3. Method"
-
-
-def test_filter_sections_excludes_introduction():
-    papermage = {
+def test_prepare_papermage_result_for_llm_skips_excluded_sections():
+    papermage = PaperMageResult.model_validate({
         "paper_title": "T",
         "n_pages": 2,
         "equations": [],
@@ -132,8 +99,8 @@ def test_filter_sections_excludes_introduction():
                 "sentences": [],
             },
         ],
-    }
-    filtered = filter_sections_for_key_identification(papermage)
+    })
+    filtered = prepare_papermage_result_for_llm(papermage)
     headers = [s["section_header"] for s in filtered["sections"]]
     assert "Introduction" not in headers
     assert "3. Method" in headers
@@ -286,7 +253,7 @@ def test_hydrate_code_snippet_filepaths(tmp_path: Path):
 
 
 def test_hydrate_entity_contents():
-    papermage = {
+    papermage = PaperMageResult.model_validate({
         "paper_title": "T",
         "n_pages": 1,
         "equations": [
@@ -321,7 +288,7 @@ def test_hydrate_entity_contents():
                 ],
             }
         ],
-    }
+    })
     entities = [
         ContentEntity(content_type="section", entity_id="sec_1"),
         ContentEntity(content_type="sentence", entity_id="sen_2", section_id="sec_1"),
@@ -335,7 +302,7 @@ def test_hydrate_entity_contents():
 
 
 def test_hydrate_entity_contents_sentence_without_section_id():
-    papermage = {
+    papermage = PaperMageResult.model_validate({
         "paper_title": "T",
         "n_pages": 1,
         "equations": [],
@@ -357,7 +324,7 @@ def test_hydrate_entity_contents_sentence_without_section_id():
                 ],
             }
         ],
-    }
+    })
     entities = [ContentEntity(content_type="sentence", entity_id="sen_2")]
     hydrate_entity_contents(entities, papermage)
     assert entities[0].content == "It uses ResNet."
@@ -365,7 +332,7 @@ def test_hydrate_entity_contents_sentence_without_section_id():
 
 
 def test_prepare_papermage_result_for_llm_strips_boxes_and_parent_text():
-    papermage = {
+    papermage = PaperMageResult.model_validate({
         "paper_title": "T",
         "n_pages": 1,
         "equations": [
@@ -395,7 +362,7 @@ def test_prepare_papermage_result_for_llm_strips_boxes_and_parent_text():
                 ],
             }
         ],
-    }
+    })
     llm_view = prepare_papermage_result_for_llm(papermage)
     section = llm_view["sections"][0]
     assert "section_content" not in section

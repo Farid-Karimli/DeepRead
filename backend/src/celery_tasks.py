@@ -343,7 +343,8 @@ def process_pdf_task(
     file_raw: bytes | BytesIO,
 ):
     processed_pdf: PaperMageResult = _papermage_process(file_raw)
-    return processed_pdf
+    # Celery stores task results as JSON, so return a plain dict, not the model.
+    return processed_pdf.model_dump(mode="json")
 
 @celery.task(name="analyze_paper", **_HEAVY_MAPPING_TASK_OPTS)
 def analyze_paper_task(
@@ -379,7 +380,7 @@ def analyze_paper_task(
 
     unified_result = {
         "analysis": analysis_result,
-        "processed": papermage_result,  # Save the CANONICAL papermage result
+        "processed": papermage_result.model_dump(mode="json"),  # Save the CANONICAL papermage result
     }
 
     upsert_paper(

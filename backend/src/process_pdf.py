@@ -185,7 +185,7 @@ def papermage_process(file_input: Path | bytes) -> PaperMageResult:
             )
         )
 
-    return filter_noise_spans_from_papermage(result_payload.model_dump())
+    return filter_noise_spans_from_papermage(result_payload)
 
 
 if __name__ == "__main__":
@@ -199,4 +199,4 @@ if __name__ == "__main__":
         result = papermage_process(f)
 
     with open(args.output, "w") as f:
-        json.dump(result, f)
+        json.dump(result.model_dump(), f)
