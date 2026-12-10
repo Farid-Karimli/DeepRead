@@ -3,7 +3,6 @@ import json
 import logging
 import os
 from datetime import UTC, datetime
-from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, File, HTTPException, UploadFile, Response, Form, Query
@@ -52,7 +51,6 @@ from src.types import (
     StudyLogBatchRequest,
     StudySessionEndRequest,
     StudySessionStartRequest,
-    UserRecord,
 )
 from src.study_logging import (
     create_study_session,

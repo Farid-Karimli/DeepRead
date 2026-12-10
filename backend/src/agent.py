@@ -5,8 +5,7 @@ import time
 from uuid import uuid4
 
 from pathlib import Path
-from pprint import pprint
-from io import BufferedIOBase, BytesIO
+from io import BufferedIOBase
 from src.types import (
     CodeEntityMatch,
     ContentEntity,
@@ -20,7 +19,7 @@ from src.types import (
 from claude_agent_sdk import ClaudeAgentOptions, query, ResultMessage
 
 from src.agentic_localization.utils import resolve_model
-from src.search import search_github, brave_find_github_repo
+from src.search import brave_find_github_repo
 from src.utils import clone_repo_to_temp_dir, delete_temp_dir, find_github_repo_url
 from src.agent_utils import (
     extract_paper_info,
@@ -33,7 +32,6 @@ from src.papermage_compat import hydrate_entity_contents, prepare_papermage_resu
 
 from src.prompts import (
     build_identify_key_sections_prompt,
-    build_single_content_to_code_mapping_prompt,
     build_code_to_content_mapping_prompt
 )
 

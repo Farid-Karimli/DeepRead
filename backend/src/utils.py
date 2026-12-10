@@ -8,15 +8,8 @@ import base64
 from io import BytesIO
 from urllib.parse import urlparse
 
-from pprint import pprint
 
-from pdf2image import convert_from_path, convert_from_bytes
-from pdf2image.exceptions import (
-    PDFInfoNotInstalledError,
-    PDFPageCountError,
-    PDFSyntaxError
-)
-from PIL import Image
+from pdf2image import convert_from_bytes
 
 logger = logging.getLogger(__name__)
 
