@@ -1,4 +1,8 @@
-from typing import Any
+from typing import TypeVar
+
+from pydantic import BaseModel
+
+from src.agent_utils import _parse_json_result
 
 MODEL_ALIASES = {
     "sonnet": "claude-sonnet-4-5-20250929",
@@ -38,20 +42,30 @@ def resolve_model(model: str) -> str:
 NO_TEMPERATURE_MODELS = frozenset({"claude-opus-5", "claude-sonnet-5"})
 
 
-def extract_anthropic_text(content: Any) -> str:
+def extract_anthropic_text(content: list) -> str:
     """Robustly pulls the final text block out of an Anthropic message's
     `content` list. Adaptive-thinking models (Opus 5, Sonnet 5, ...) can put
     one or more `thinking` blocks *before* the actual text block, so index
     `[0]` is no longer safe to assume is the answer - take the last block
     with a non-empty `.text` instead."""
-    if not isinstance(content, list):
-        return ""
     text = ""
     for block in content:
         block_text = getattr(block, "text", None)
         if block_text:
             text = block_text
     return text or ""
+
+
+ModelT = TypeVar("ModelT", bound=BaseModel)
+
+
+def parse_llm_output(raw_text: str, model: type[ModelT], what: str) -> ModelT:
+    """Parse the model's JSON reply into `model`. Raises `ValueError` (which
+    `ValidationError` subclasses) when the reply is not JSON or does not fit."""
+    parsed = _parse_json_result(raw_text)
+    if parsed is None:
+        raise ValueError(f"{what}: model returned no parseable JSON: {raw_text[:500]!r}")
+    return model.model_validate(parsed)
 
 
 def supports_temperature(model_id: str) -> bool:

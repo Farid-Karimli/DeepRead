@@ -19,7 +19,7 @@ from typing import Any
 
 from anthropic import AsyncAnthropic
 
-from src.agent_utils import _parse_json_result, planner_schema
+from src.agent_utils import planner_schema
 from src.config import ANTHROPIC_API_KEY
 from src.observability import init_weave, log_summary, op
 from src.prompts import (
@@ -27,15 +27,23 @@ from src.prompts import (
     build_planner_openai_user,
     build_planner_prompt,
 )
-from src.types import ContentToCodeResult
+from src.types import CodeSnippet, ContentToCodeResult
 from src.utils import clone_repo_to_temp_dir
 
 from .repo_map import DEFAULT_CACHE_DIR, estimate_tokens, load_or_build, render_minimal_view
-from .schema import FileRecord, RepoMap, SymbolRecord
+from .schema import (
+    FileRecord,
+    PlannerCandidate,
+    PlannerOutput,
+    PlannerResult,
+    RepoMap,
+    SymbolRecord,
+)
 from .utils import (
     extract_anthropic_text,
     finalize_resolver_verdict,
     is_openai_model,
+    parse_llm_output,
     planner_verdict_skips_resolve,
     resolve_model,
     supports_temperature,
@@ -57,8 +65,6 @@ PLANNER_SYSTEM_PROMPT = (
 def _usage_dict(usage: Any) -> dict[str, Any] | None:
     if usage is None:
         return None
-    if isinstance(usage, dict):
-        return usage
     return {
         "input_tokens": getattr(usage, "input_tokens", None),
         "output_tokens": getattr(usage, "output_tokens", None),
@@ -88,7 +94,7 @@ class Planner:
         content: str,
         context: str = "",
         memory_hints: list[dict] | None = None,
-    ) -> dict[str, Any]:
+    ) -> PlannerResult:
         """LLM step: file + anchor hypotheses from the minimal map (no line spans)."""
         started_at = time.perf_counter()
         blob = render_minimal_view(repo_map)
@@ -110,7 +116,7 @@ class Planner:
         )
 
         if is_openai_model(model_id):
-            parsed, usage, api = await self._get_candidates_openai(
+            output, usage, api = await self._get_candidates_openai(
                 blob=blob,
                 content=content,
                 context=context,
@@ -118,11 +124,7 @@ class Planner:
                 model_id=model_id,
             )
         else:
-            parsed, usage, api = await self._get_candidates_anthropic(prompt, model_id)
-
-        candidates = parsed.get("candidates")
-        if not isinstance(candidates, list):
-            candidates = []
+            output, usage, api = await self._get_candidates_anthropic(prompt, model_id)
 
         duration_s = round(time.perf_counter() - started_at, 3)
         generate_metrics = {
@@ -133,29 +135,29 @@ class Planner:
             "minimal_view_chars": len(blob),
             "minimal_view_est_tokens": estimate_tokens(blob),
             "usage": usage,
-            "num_candidates": len(candidates),
-            "verdict": parsed.get("verdict") or "",
+            "num_candidates": len(output.candidates),
+            "verdict": output.verdict,
         }
         log_summary("planner_generate", generate_metrics)
         logger.info(
             "get_candidates: done duration=%.2fs verdict=%s num_candidates=%s in=%s out=%s",
             duration_s,
-            generate_metrics["verdict"],
-            len(candidates),
+            output.verdict,
+            len(output.candidates),
             (usage or {}).get("input_tokens"),
             (usage or {}).get("output_tokens"),
         )
 
-        return {
-            "reasoning": parsed.get("reasoning") or "",
-            "verdict": parsed.get("verdict") or "",
-            "candidates": candidates,
-            "generate_metrics": generate_metrics,
-        }
+        return PlannerResult(
+            reasoning=output.reasoning,
+            verdict=output.verdict,
+            candidates=output.candidates,
+            generate_metrics=generate_metrics,
+        )
 
     async def _get_candidates_anthropic(
         self, prompt: str, model_id: str
-    ) -> tuple[dict[str, Any], dict[str, Any] | None, str]:
+    ) -> tuple[PlannerOutput, dict[str, Any] | None, str]:
         create_kwargs: dict[str, Any] = {
             "model": model_id,
             "max_tokens": 4096,
@@ -170,12 +172,8 @@ class Planner:
             create_kwargs["temperature"] = self.temperature
         message = await self._client.messages.create(**create_kwargs)
         raw_text = extract_anthropic_text(message.content)
-        parsed = _parse_json_result(raw_text)
-        if parsed is None and raw_text:
-            logger.warning("get_candidates: failed to parse JSON raw=%s", raw_text[:500])
-        if not isinstance(parsed, dict):
-            parsed = {}
-        return parsed, _usage_dict(message.usage), "anthropic"
+        output = parse_llm_output(raw_text, PlannerOutput, "get_candidates")
+        return output, _usage_dict(message.usage), "anthropic"
 
     async def _get_candidates_openai(
         self,
@@ -185,7 +183,7 @@ class Planner:
         context: str,
         memory_hints: list[dict] | None,
         model_id: str,
-    ) -> tuple[dict[str, Any], dict[str, Any] | None, str]:
+    ) -> tuple[PlannerOutput, dict[str, Any] | None, str]:
         """Same job as the Anthropic planner: one structured JSON call, no tools."""
         from .openai_api import (
             PROMPT_CACHE_TTL,
@@ -212,12 +210,8 @@ class Planner:
             store=False,
         )
         raw_text = output_text(response)
-        parsed = _parse_json_result(raw_text)
-        if parsed is None and raw_text:
-            logger.warning("get_candidates: failed to parse JSON raw=%s", raw_text[:500])
-        if not isinstance(parsed, dict):
-            parsed = {}
-        return parsed, usage_from_responses(response.usage), "openai"
+        output = parse_llm_output(raw_text, PlannerOutput, "get_candidates")
+        return output, usage_from_responses(response.usage), "openai"
 
     async def aclose(self) -> None:
         return
@@ -225,11 +219,11 @@ class Planner:
     @op(name="planner_resolve_anchors")
     def resolve_anchors(
         self,
-        candidates: list[Any],
+        candidates: list[PlannerCandidate],
         repo_map: RepoMap,
         repo_root: Path | str,
         top_k: int = 5,
-    ) -> tuple[list[dict], dict[str, Any]]:
+    ) -> tuple[list[CodeSnippet], dict[str, Any]]:
         """Map step: anchor symbols → snippet line ranges (whole symbol for now)."""
         started_at = time.perf_counter()
         snippets, resolution = self._resolve_candidates(
@@ -275,7 +269,7 @@ class Planner:
             context,
             memory_hints=memory_hints,
         )
-        planner_verdict = (gen.get("verdict") or "").strip()
+        planner_verdict = gen.verdict.strip()
         if planner_verdict_skips_resolve(planner_verdict):
             logger.info("localize: skipping resolve_anchors verdict=%s", planner_verdict)
             snippets = []
@@ -287,15 +281,15 @@ class Planner:
                 "skipped": True,
             }
             verdict = planner_verdict
-            final_reasoning = gen.get("reasoning") or ""
+            final_reasoning = gen.reasoning
         else:
             snippets, resolve_metrics = self.resolve_anchors(
-                gen["candidates"], repo_map, local_code_path, top_k=top_k
+                gen.candidates, repo_map, local_code_path, top_k=top_k
             )
             verdict, final_reasoning = finalize_resolver_verdict(
                 snippets=snippets,
                 model_verdict=None,
-                model_reasoning=gen.get("reasoning"),
+                model_reasoning=gen.reasoning,
             )
 
         final = ContentToCodeResult(
@@ -304,7 +298,7 @@ class Planner:
             code_snippets=snippets,
         )
 
-        generate_metrics = gen["generate_metrics"]
+        generate_metrics = gen.generate_metrics
         duration_s = round(time.perf_counter() - started_at, 3)
         process_metrics = {
             "num_tool_calls": 0,
@@ -332,7 +326,7 @@ class Planner:
         }
 
         result = final.model_dump()
-        result["planner_candidates"] = gen["candidates"]
+        result["planner_candidates"] = [c.model_dump() for c in gen.candidates]
         result["tool_trace"] = []
         result["process_metrics"] = process_metrics
 
@@ -375,25 +369,23 @@ class Planner:
 
     def _resolve_candidates(
         self,
-        candidates: list[Any],
+        candidates: list[PlannerCandidate],
         repo_map: RepoMap,
         repo_root: Path,
         top_k: int,
-    ) -> tuple[list[dict], dict[str, int]]:
-        snippets: list[dict] = []
+    ) -> tuple[list[CodeSnippet], dict[str, int]]:
+        snippets: list[CodeSnippet] = []
         seen: set[tuple[str, int, int]] = set()
         unresolved_files = 0
         unresolved_anchors = 0
 
         for candidate in candidates:
-            if not isinstance(candidate, dict):
-                continue
-            record = _match_file(repo_map, candidate.get("filepath") or "")
+            record = _match_file(repo_map, candidate.filepath)
             if record is None:
                 unresolved_files += 1
                 continue
 
-            anchor = (candidate.get("anchor_symbol") or "").strip()
+            anchor = candidate.anchor_symbol.strip()
             symbol = repo_map.symbol(anchor, filepath=record.filepath) if anchor else None
             if symbol is None:
                 if anchor:
@@ -407,12 +399,12 @@ class Planner:
                 continue
             seen.add(key)
             snippets.append(
-                {
-                    "content": _read_span(repo_root / record.filepath, symbol),
-                    "filepath": record.filepath,
-                    "start_line": symbol.start_line,
-                    "end_line": symbol.end_line,
-                }
+                CodeSnippet(
+                    content=_read_span(repo_root / record.filepath, symbol),
+                    filepath=record.filepath,
+                    start_line=symbol.start_line,
+                    end_line=symbol.end_line,
+                )
             )
             if len(snippets) >= top_k:
                 break

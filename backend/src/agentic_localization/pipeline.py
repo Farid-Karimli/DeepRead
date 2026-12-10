@@ -90,18 +90,18 @@ class PlanResolvePipeline:
             context,
             memory_hints=memory_hints,
         )
-        planner_verdict = (gen.get("verdict") or "").strip()
+        planner_verdict = gen.verdict.strip()
         if planner_verdict_skips_resolve(planner_verdict):
             logger.info("pipeline: skipping resolver verdict=%s", planner_verdict)
             final_verdict = planner_verdict
-            final_reasoning = gen.get("reasoning") or ""
+            final_reasoning = gen.reasoning
             snippets = []
-        elif not (gen.get("candidates") or []):
+        elif not gen.candidates:
             logger.info("pipeline: skipping resolver (no planner candidates)")
             final_verdict, final_reasoning = finalize_resolver_verdict(
                 snippets=[],
                 model_verdict="not_implemented",
-                model_reasoning=gen.get("reasoning"),
+                model_reasoning=gen.reasoning,
             )
             snippets = []
         else:
@@ -112,16 +112,16 @@ class PlanResolvePipeline:
                 repo_map=repo_map,
                 repo_root=Path(local_code_path),
             )
-            snippets = resolved["code_snippets"]
+            snippets = resolved.code_snippets
             if top_k and len(snippets) > top_k:
                 snippets = snippets[:top_k]
-            final_verdict = resolved["verdict"]
-            final_reasoning = resolved["reasoning"]
+            final_verdict = resolved.verdict
+            final_reasoning = resolved.reasoning
             if len(snippets) == 0:
                 final_verdict, final_reasoning = finalize_resolver_verdict(
                     snippets=[],
-                    model_verdict=resolved["verdict"],
-                    model_reasoning=resolved["reasoning"],
+                    model_verdict=resolved.verdict,
+                    model_reasoning=resolved.reasoning,
                 )
 
         final = ContentToCodeResult(
@@ -130,7 +130,7 @@ class PlanResolvePipeline:
             code_snippets=snippets,
         )
 
-        generate_metrics = gen.get("generate_metrics") or {}
+        generate_metrics = gen.generate_metrics
         duration_s = round(time.perf_counter() - started_at, 3)
         process_metrics = {
             "num_tool_calls": 0,
@@ -157,7 +157,7 @@ class PlanResolvePipeline:
             "usage": generate_metrics.get("usage"),
             "planner_generate_duration_s": generate_metrics.get("duration_s"),
         }
-        last = getattr(self.resolver, "_last_metrics", None) or {}
+        last = self.resolver._last_metrics or {}
         if last:
             process_metrics["num_tool_calls"] = last.get("tool_calls", 0)
             process_metrics["resolver_tool_turns"] = last.get("tool_turns")
@@ -176,7 +176,7 @@ class PlanResolvePipeline:
                 process_metrics["resolve_model"] = last["model"]
 
         result = final.model_dump()
-        result["planner_candidates"] = gen.get("candidates") or []
+        result["planner_candidates"] = [c.model_dump() for c in gen.candidates]
         result["tool_trace"] = []
         result["process_metrics"] = process_metrics
 
@@ -203,6 +203,4 @@ class PlanResolvePipeline:
         return result
 
     async def aclose(self) -> None:
-        closer = getattr(self.planner, "aclose", None)
-        if closer is not None:
-            await closer()
+        await self.planner.aclose()
