@@ -87,6 +87,17 @@ def get_section_sentences_and_paragraphs(
     return sentences, paragraphs
 
 
+def _paper_title(doc) -> str:
+    """PDF metadata title, else the first block PaperMage labels "Title", else "Untitled"."""
+    if doc.metadata.title:
+        return doc.metadata.title
+    for title in doc.titles:
+        text = " ".join(title.text.split())
+        if text:
+            return text
+    return "Untitled"
+
+
 def papermage_process(file_input: Path | bytes) -> PaperMageResult:
     recipe = CoreRecipe()
     doc = recipe.run(file_input, filetype="pdf")
@@ -94,7 +105,7 @@ def papermage_process(file_input: Path | bytes) -> PaperMageResult:
     n_pages = len(doc.pages)
 
     result_payload = PaperMageResult(
-        paper_title=doc.metadata.title or "Untitled",
+        paper_title=_paper_title(doc),
         n_pages=n_pages,
         equations=[],
         sections=[],
