@@ -1,12 +1,13 @@
 import argparse
 import json
 import logging
+import re
 from pathlib import Path
 from typing import List, Tuple
 
 from papermage.magelib.box import Box
 from papermage.magelib.entity import Entity
-from papermage.magelib.names import ParagraphsFieldName, SentencesFieldName, TokensFieldName
+from papermage.magelib.names import ParagraphsFieldName, RowsFieldName, SentencesFieldName, TokensFieldName
 from papermage.magelib.span import Span
 from papermage.recipes import CoreRecipe
 
@@ -45,6 +46,66 @@ def entity_to_box_model(doc, entity) -> BoxModel | None:
     return BoxModel(page=box.page, l=box.l, t=box.t, w=box.w, h=box.h)
 
 
+# PaperMage's "paragraph" is a run of consecutive text rows that the layout model labels
+# Paragraph, so two adjacent paragraphs in one block come back merged. We split such a run
+# where a row ends a sentence but stops well short of the right margin (the last line of a
+# paragraph), and the next row continues in the same column.
+_SHORT_ROW_FRACTION = 0.9      # a row shorter than this share of its column's width is "short"
+_SAME_COLUMN_LEFT_TOL = 0.1    # normalized page units; two-column pages put columns ~0.4 apart
+_SENTENCE_END = re.compile(r"[.?!:][)\]\"']*$")
+
+
+def _looks_like_prose_end(text: str) -> bool:
+    """Ends a sentence and has real words (not spaced-out letters from table headers)."""
+    text = text.strip()
+    return bool(_SENTENCE_END.search(text)) and sum(len(w) >= 3 for w in text.split()) >= 2
+
+
+def split_paragraph_rows(rows: list[tuple[int, float, float, str]]) -> list[list[int]]:
+    """
+    Group a paragraph's rows into the paragraphs they really are.
+    ``rows`` are (page, left, right, text) in reading order; returns lists of row indexes.
+    """
+    groups: list[list[int]] = [[0]]
+    for i in range(1, len(rows)):
+        page, left, right, text = rows[i - 1]
+        next_page, next_left, _, _ = rows[i]
+        same_column = next_page == page and abs(next_left - left) <= _SAME_COLUMN_LEFT_TOL
+        column = [r for r in rows if r[0] == page and abs(r[1] - left) <= _SAME_COLUMN_LEFT_TOL]
+        column_left = min(r[1] for r in column)
+        column_width = max(r[2] for r in column) - column_left
+        is_short = (right - column_left) < _SHORT_ROW_FRACTION * column_width
+        if same_column and is_short and _looks_like_prose_end(text):
+            groups.append([i])
+        else:
+            groups[-1].append(i)
+    return groups
+
+
+def _paragraph_pieces(doc, para) -> list[tuple[list[Span], str, BoxModel | None]]:
+    """(spans, text, box) for each real paragraph inside one PaperMage paragraph entity."""
+    rows = list(doc.intersect_by_span(para, name=RowsFieldName))
+    row_info = [(r.boxes[0].page, r.boxes[0].l, r.boxes[0].l + r.boxes[0].w, r.text) for r in rows if r.boxes]
+    groups = split_paragraph_rows(row_info) if len(row_info) == len(rows) and len(rows) > 1 else [[]]
+    if len(groups) == 1:
+        return [(para.spans, para.text.strip(), entity_to_box_model(doc, para))]
+
+    pieces = []
+    for group in groups:
+        group_rows = [rows[i] for i in group]
+        start = min(sp.start for r in group_rows for sp in r.spans)
+        end = max(sp.end for r in group_rows for sp in r.spans)
+        first_page = group_rows[0].boxes[0].page
+        enclosing = Box.create_enclosing_box(
+            [b for r in group_rows for b in r.boxes if b.page == first_page])
+        pieces.append((
+            [Span(start, end)],
+            doc.symbols[start:end].strip(),
+            BoxModel(page=enclosing.page, l=enclosing.l, t=enclosing.t, w=enclosing.w, h=enclosing.h),
+        ))
+    return pieces
+
+
 def _span_overlap(a: list[Span], b: list[Span]) -> int:
     """Number of characters two span lists have in common."""
     return sum(max(0, min(x.end, y.end) - max(x.start, y.start)) for x in a for y in b)
@@ -79,19 +140,21 @@ def get_section_sentences_and_paragraphs(
     paragraphs: List[ParagraphEntity] = []
     paragraph_spans: dict[str, list[Span]] = {}
     for para in doc.intersect_by_span(body, name=ParagraphsFieldName):
-        box_model = entity_to_box_model(doc, para)
-        if box_model is None:
-            logger.warning("No box found for paragraph %s", para.text[:80])
-            continue
-        paragraphs.append(
-            ParagraphEntity(
-                entity_id=f"prg_{para.id}",
-                paragraph_content=para.text.strip(),
-                page_index=box_model.page,
-                box=box_model,
+        pieces = _paragraph_pieces(doc, para)
+        for k, (spans, text, box_model) in enumerate(pieces):
+            if box_model is None:
+                logger.warning("No box found for paragraph %s", text[:80])
+                continue
+            entity_id = f"prg_{para.id}" if len(pieces) == 1 else f"prg_{para.id}_{k}"
+            paragraphs.append(
+                ParagraphEntity(
+                    entity_id=entity_id,
+                    paragraph_content=text,
+                    page_index=box_model.page,
+                    box=box_model,
+                )
             )
-        )
-        paragraph_spans[f"prg_{para.id}"] = para.spans
+            paragraph_spans[entity_id] = spans
 
     # Each sentence belongs to the paragraph it overlaps most (by text span), if any.
     by_id = {p.entity_id: p for p in paragraphs}
