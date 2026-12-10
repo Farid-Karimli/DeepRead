@@ -1,5 +1,4 @@
 import hashlib
-import io
 import json
 import logging
 import os
@@ -22,7 +21,6 @@ from src.celery_tasks import (
     analyze_paper_task, 
     celery, 
     test_task, 
-    process_pdf_task, 
     map_content_to_code_task, 
     map_code_to_content_task,
     copilot_chat_task,
@@ -153,42 +151,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
-def _normalize_whitespace(text: str) -> str:
-    lines = text.split("\n")
-    text = "\n".join(lines)
-    return " ".join(text.split())
-
-
-def _paper_bytes_to_text(raw: bytes, filename: str | None = None) -> str:
-    """
-    Plain text: UTF-8 (with replacement if needed).
-    PDF: extract text via pypdf (not OCR; scanned PDFs may be empty).
-    """
-    if raw.startswith(b"%PDF-"):
-        from pypdf import PdfReader
-
-        reader = PdfReader(io.BytesIO(raw))
-        parts: list[str] = []
-        for page in reader.pages:
-            t = page.extract_text()
-            if t:
-                parts.append(t)
-        extracted = "\n\n".join(parts).strip()
-        if not extracted:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "Could not extract text from this PDF (it may be scanned or image-only). "
-                    "Try a text-based PDF or upload a .txt export."
-                ),
-            )
-        return extracted
-
-    try:
-        return raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return raw.decode("utf-8", errors="replace")
 
 @app.get("/")
 def read_root():
@@ -504,11 +466,7 @@ def analyze_paper(file: UploadFile = File(...)):
         }
         return {"paper_id": paper_id, "status": "SUCCESS", "result": result}
 
-    paper_content = _paper_bytes_to_text(raw, filename)
-    paper_content = _normalize_whitespace(paper_content)
-
     task = analyze_paper_task.delay(
-        paper_content=paper_content,
         paper_raw=raw,
         paper_id=paper_id,
         original_filename=file.filename,
@@ -518,14 +476,6 @@ def analyze_paper(file: UploadFile = File(...)):
 @app.get("/download_file")
 def download_file(link: str) -> Response:
     return Response(content=download_file_from_url(link), media_type="application/pdf")
-
-@app.post("/process_pdf")
-def process_pdf(file: UploadFile = File(...)):
-    raw = file.file.read()
-    task = process_pdf_task.delay(
-        file_raw=raw
-    )
-    return {"task_id": task.id}
 
 ##########################################
 ##### Ad-Hoc Mapping #######################

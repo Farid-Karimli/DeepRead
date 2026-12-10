@@ -21,14 +21,13 @@ from claude_agent_sdk import ClaudeAgentOptions, query, ResultMessage
 
 from src.agentic_localization.utils import resolve_model
 from src.search import search_github, brave_find_github_repo
-from src.utils import clone_repo_to_temp_dir, delete_temp_dir, find_github_repo_url, print_event
+from src.utils import clone_repo_to_temp_dir, delete_temp_dir, find_github_repo_url
 from src.agent_utils import (
     extract_paper_info,
     key_entities_schema,
     single_code_map_schema,
     to_repo_relative_filepath,
     _parse_json_result,
-    EventCallback
 )
 from src.papermage_compat import hydrate_entity_contents, prepare_papermage_result_for_llm
 
@@ -119,15 +118,12 @@ class Agent:
     spans, no crawl resolver).
     """
 
-    def __init__(self, model: str = "sonnet",
-                 stream_events: bool = False,
-                 temperature: float = 0.0):
+    def __init__(self, model: str = "sonnet", temperature: float = 0.0):
         # Resolve aliases (sonnet/opus/haiku/opus5/...) to a full model id up
         # front, the same table `agentic_localization`'s planner/resolver use,
         # so `--model opus5` means the same thing everywhere and isn't left
         # to the Claude Code CLI's own (possibly different/stale) aliases.
         self.model = resolve_model(model)
-        self.stream_events = stream_events
         self.temperature = temperature
         self.reranker = Reranker("cohere")
         self._claude_baseline = None
@@ -139,7 +135,6 @@ class Agent:
 
             self._plan_resolve_pipeline = PlanResolvePipeline(
                 model=self.model,
-                stream_events=self.stream_events,
                 temperature=self.temperature,
                 kind="planner_only",
             )
@@ -162,7 +157,6 @@ class Agent:
     async def identify_key_sections(
         self,
         papermage_process_result: PaperMageResult,
-        on_event: EventCallback = None
     ):
         started_at = time.perf_counter()
 
@@ -227,7 +221,6 @@ class Agent:
         self,
         entities: list[ContentEntity],
         code_path: str = None,
-        on_event: EventCallback = None,
         limit: int = None,
         repo_url: str | None = None,
         paper_title: str = "",
@@ -336,7 +329,6 @@ class Agent:
             from src.baseline_agents.claude_baseline import ClaudeBaselineAgent
             self._claude_baseline = ClaudeBaselineAgent(
                 model=self.model,
-                stream_events=self.stream_events,
                 temperature=self.temperature,
                 reranker=self.reranker,
             )
@@ -407,7 +399,6 @@ class Agent:
         self,
         file_input: bytes | str | Path | BufferedIOBase,
         papermage_process_result: PaperMageResult | None = None,
-        on_event: EventCallback = None,
         github_repo_url: str | None = None,
     ) -> dict:
         """
@@ -461,7 +452,6 @@ class Agent:
             repo_url=github_repo_url,
             paper_title=paper_title,
             papermage_result=papermage_result,
-            on_event=on_event,
             limit=50,
         )
         logger.info("analyze_paper: code mapping completed duration=%.2fs",

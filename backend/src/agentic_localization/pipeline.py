@@ -32,14 +32,12 @@ class PlanResolvePipeline:
     def __init__(
         self,
         model: str = "sonnet",
-        stream_events: bool = False,
         temperature: float = 0.0,
         kind: PipelineKind = "planner_menu",
         resolve_model: str | None = None,
         cache_dir: str | Path = DEFAULT_CACHE_DIR,
     ) -> None:
         self.model = model
-        self.stream_events = stream_events
         self.temperature = temperature
         self.kind = kind
         self.cache_dir = cache_dir
@@ -202,5 +200,3 @@ class PlanResolvePipeline:
         )
         return result
 
-    async def aclose(self) -> None:
-        await self.planner.aclose()

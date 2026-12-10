@@ -338,17 +338,8 @@ def test_task():
     print(f"Done waiting")
     return "Done waiting"
 
-@celery.task(name="process_pdf_papermage")
-def process_pdf_task(
-    file_raw: bytes | BytesIO,
-):
-    processed_pdf: PaperMageResult = _papermage_process(file_raw)
-    # Celery stores task results as JSON, so return a plain dict, not the model.
-    return processed_pdf.model_dump(mode="json")
-
 @celery.task(name="analyze_paper", **_HEAVY_MAPPING_TASK_OPTS)
 def analyze_paper_task(
-    paper_content: str,
     paper_raw: bytes | BytesIO,
     paper_id: str,
     original_filename: str | None = None,
@@ -360,7 +351,7 @@ def analyze_paper_task(
     Callers (e.g. ``/analyze``) short-circuit on an existing Supabase paper row.
 
     Args:
-        paper_content: Normalized text extracted from the paper.
+        paper_raw: The uploaded PDF's bytes.
         paper_id: Stable identifier for the upload (e.g. hex SHA-256 of raw bytes).
         original_filename: Optional client filename for logs only (not used as cache key).
     Returns:

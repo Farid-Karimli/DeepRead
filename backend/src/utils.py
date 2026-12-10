@@ -1,4 +1,3 @@
-import json
 import logging
 import os
 import subprocess
@@ -9,7 +8,6 @@ import base64
 from io import BytesIO
 from urllib.parse import urlparse
 
-from claude_agent_sdk.types import StreamEvent
 from pprint import pprint
 
 from pdf2image import convert_from_path, convert_from_bytes
@@ -21,12 +19,6 @@ from pdf2image.exceptions import (
 from PIL import Image
 
 logger = logging.getLogger(__name__)
-
-async def print_event(event: StreamEvent, tool_state: dict) -> None:
-    if isinstance(event, StreamEvent):
-        event = event.event
-        print(json.dumps(event, indent=4))
-    return None
 
 def clone_repo_to_temp_dir(repo_url: str) -> str:
     """

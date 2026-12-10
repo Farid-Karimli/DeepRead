@@ -10,9 +10,7 @@ import requests
 from bs4 import BeautifulSoup
 
 
-from typing import Callable
 from pathlib import Path, PurePosixPath
-from claude_agent_sdk.types import StreamEvent
 
 from src.config import ANTHROPIC_API_KEY
 
@@ -228,9 +226,6 @@ single_code_map_schema = {
     },
     "required": ["reasoning", "verdict", "matches"],
 }
-
-
-EventCallback = Callable[[StreamEvent], None]
 
 
 GITHUB_URL_RE = re.compile(r"https?://(?:www\.)?github\.com/[^\s<>()\[\]{}\"']+", re.IGNORECASE)

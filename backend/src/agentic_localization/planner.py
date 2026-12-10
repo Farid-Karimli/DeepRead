@@ -213,9 +213,6 @@ class Planner:
         output = parse_llm_output(raw_text, PlannerOutput, "get_candidates")
         return output, usage_from_responses(response.usage), "openai"
 
-    async def aclose(self) -> None:
-        return
-
     @op(name="planner_resolve_anchors")
     def resolve_anchors(
         self,

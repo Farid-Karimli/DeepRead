@@ -20,24 +20,20 @@ class BaselineAgent:
     def __init__(
         self,
         model: str = "sonnet",
-        stream_events: bool = False,
         temperature: float = 0.0,
     ) -> None:
         self.model = resolve_model(model)
-        self.stream_events = stream_events
         self.temperature = temperature
         self.reranker = Reranker("cohere")
         if is_openai_model(self.model):
             self._impl = CodexBaselineAgent(
                 model=self.model,
-                stream_events=stream_events,
                 temperature=temperature,
                 reranker=self.reranker,
             )
         else:
             self._impl = ClaudeBaselineAgent(
                 model=self.model,
-                stream_events=stream_events,
                 temperature=temperature,
                 reranker=self.reranker,
             )

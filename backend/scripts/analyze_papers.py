@@ -123,7 +123,6 @@ async def _analyze_one(
     model: str,
     out_dir: Path,
     force: bool,
-    stream_events: bool,
     timeout: int,
 ) -> bool:
     started = time.perf_counter()
@@ -163,15 +162,13 @@ async def _analyze_one(
 
     papermage_result = papermage_process(file_input=upload.raw)
 
-    print("[step] running agent.analyze_paper with streamed events...")
+    print("[step] running agent.analyze_paper...")
     from src.agent import Agent
-    from src.utils import print_event
 
-    agent = Agent(model=model, stream_events=stream_events)
+    agent = Agent(model=model)
     result = await agent.analyze_paper(
         file_input=upload.raw,
         papermage_process_result=papermage_result,
-        on_event=print_event,
     )
 
     title, link = extract_title_and_repo_url(result)
@@ -213,7 +210,6 @@ async def _run(args: argparse.Namespace) -> int:
     print(f"[info] total_inputs={len(inputs)}")
     print(f"[info] out_dir={args.out_dir}")
     print(f"[info] model={args.model}")
-    print(f"[info] stream_events={not args.no_events}")
     print(f"[info] force={args.force}")
 
     successes = 0
@@ -227,7 +223,6 @@ async def _run(args: argparse.Namespace) -> int:
                 model=args.model,
                 out_dir=args.out_dir,
                 force=args.force,
-                stream_events=not args.no_events,
                 timeout=args.timeout,
             )
             successes += int(ok)
@@ -272,11 +267,6 @@ def main() -> None:
         "--force",
         action="store_true",
         help="Re-run Papermage + agent and upsert even when a Supabase paper row already exists.",
-    )
-    parser.add_argument(
-        "--no-events",
-        action="store_true",
-        help="Disable printing streamed Claude Agent SDK events.",
     )
     parser.add_argument(
         "--continue-on-error",

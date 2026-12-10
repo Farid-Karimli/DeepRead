@@ -36,12 +36,10 @@ class CodexBaselineAgent:
     def __init__(
         self,
         model: str = "gpt-terra",
-        stream_events: bool = False,
         temperature: float = 0.0,
         reranker: Reranker | None = None,
     ) -> None:
         self.model = resolve_model(model)
-        self.stream_events = stream_events
         self.temperature = temperature
         self.reranker = reranker or Reranker("cohere")
 
