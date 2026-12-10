@@ -178,7 +178,7 @@ function PdfPageList({
                 }
 
                 const box = resolved.box;
-                if (!isPlausiblePaperMageHighlightBox(box)) {
+                if (!isPlausiblePaperMageHighlightBox(box, analyzedMatch.content_type)) {
                     console.warn(
                         'Skipping AI PDF highlight: PaperMage box out of plausible range',
                         analyzedMatch.entity_id,
