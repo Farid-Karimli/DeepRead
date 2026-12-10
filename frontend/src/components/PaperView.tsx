@@ -511,12 +511,16 @@ export default function PaperView({ analysisResult, processResult, clearEnvironm
     const showMyMatches = matchFilter === 'all' || matchFilter === 'my';
     const showFailedMatches = matchFilter === 'all' || matchFilter === 'not_implemented';
 
+    // not_applicable means the content is not the kind of thing that maps to code, so it is
+    // never drawn on the paper. Only implemented / not_implemented get a visual marker.
     const filteredAnalysisResult = useMemo(() => {
-        const allMatches = analysisResult.matches ?? [];
+        const applicableMatches = (analysisResult.matches ?? []).filter(
+            (match) => match.verdict !== 'not_applicable',
+        );
         if (matchFilter === 'not_implemented') {
             return {
                 ...analysisResult,
-                matches: allMatches.filter((match) => {
+                matches: applicableMatches.filter((match) => {
                     const snippets = match.code_snippets ?? [];
                     const verdict =
                         match.verdict === 'not_implemented' || match.verdict === 'implemented'
@@ -531,7 +535,7 @@ export default function PaperView({ analysisResult, processResult, clearEnvironm
         if (!showAiMatches) {
             return { ...analysisResult, matches: [] };
         }
-        return analysisResult;
+        return { ...analysisResult, matches: applicableMatches };
     }, [matchFilter, showAiMatches, analysisResult]);
     const filteredPaperContentMatches = useMemo(
         () => (matchFilter !== 'hide' && showMatchesFromCode ? paperContentMatches : []),
@@ -540,6 +544,7 @@ export default function PaperView({ analysisResult, processResult, clearEnvironm
     const filteredContentToCodeMatches = useMemo(
         () => contentToCodeMatches.filter((match) => {
             if (matchFilter === 'hide') return false;
+            if (match.outputs.verdict === 'not_applicable') return false;
 
             const isMyMatch = currentUser != null && match.created_by === currentUser.id;
             if (!isMyMatch) return showMatchesFromOthers;
