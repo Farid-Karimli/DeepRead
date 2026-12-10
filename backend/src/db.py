@@ -3,7 +3,6 @@ Supabase persistence for papers (PDF bytes + metadata).
 
 Table ``papers`` (expected columns): id, created_at, paper_title, paper_content (bytea), github_link.
 """
-import hashlib
 import io
 import logging
 

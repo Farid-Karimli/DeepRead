@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from typing import List
 
 _LLM_PAPERMAGE_SCHEMA = """
         Root object (PaperMageResult):
@@ -16,7 +15,15 @@ _LLM_PAPERMAGE_SCHEMA = """
             "entity_id": string,                  // e.g. "abstract", "sec_12"
             "section_header": string,
             "page_index": number,                 // zero-based page of the section header
-            "sentences": [SentenceEntity, ...]      // sentences in this section (text lives here, not on the section)
+            "paragraphs": [ParagraphEntity, ...],   // paragraphs in this section, in reading order
+            "sentences": [SentenceEntity, ...]      // sentences in this section that are not inside any paragraph above
+        }}
+
+        ParagraphEntity:
+        {{
+            "entity_id": string,                  // e.g. "prg_40"
+            "page_index": number,
+            "sentences": [SentenceEntity, ...]      // the paragraph's sentences (text lives here, not on the paragraph)
         }}
 
         SentenceEntity:
@@ -33,9 +40,9 @@ _LLM_PAPERMAGE_SCHEMA = """
             "page_index": number,
         }}
 
-        Sections do not include section_content in this file — read sentence_content under each section instead.
+        Sections and paragraphs carry no text of their own — read sentence_content on the sentences beneath them.
+        A paragraph's text is the concatenation of its sentences; a section's text is its paragraphs' sentences plus its own sentences.
         Equations live only in the top-level "equations" array.
-        Matching tips: prefer sentences for precise spans; if the match is broad, return a section entity_id.
 """
 
 
@@ -49,7 +56,7 @@ def build_identify_key_sections_prompt(
         These pieces of content should be ones that aid the reader in understanding the implementation and enable them to compare side-by-side.
 
         You'll be provided the processed paper content from PaperMage as a JSON file path, with sections, sentences and equations.
-        Each piece of content is referenced by an entity_id. Sentences are nested within sections; equations are top-level.
+        Each piece of content is referenced by an entity_id. Paragraphs and sentences are nested within sections; equations are top-level.
 
         The schema of the JSON file is the following:
 {_LLM_PAPERMAGE_SCHEMA}
@@ -58,6 +65,16 @@ def build_identify_key_sections_prompt(
         {papermage_result_path}
         ### End Processed Paper JSON File Path ###
 
+        ## Choosing the entity type ##
+        Readers compare the paper and the code side by side, so a highlight is most useful when it covers
+        just the text that explains a piece of code. When a concrete class, function or loss corresponds to
+        a particular paragraph or sentence, we suggest returning that paragraph or sentence rather than the
+        whole section it sits in. For example, if a section has one paragraph per method and each method is
+        implemented by its own class, one entity per paragraph tends to work better than a single section entity.
+        A section entity can still be a good fit when the section as a whole corresponds to something
+        higher-level, such as a file, a module or an end-to-end pipeline, or when no single paragraph or
+        sentence stands out. Use your judgment; these are suggestions rather than rules.
+
         ## Output Format ##
         Return just a JSON object. The first and last character of your output must be {{ and }}. No prose.
 
@@ -65,9 +82,9 @@ def build_identify_key_sections_prompt(
         {{
             "entities": [
                 {{
-                    "content_type": "section" | "sentence" | "equation",
+                    "content_type": "section" | "paragraph" | "sentence" | "equation",
                     "entity_id": "entity_id as it appears in the context",
-                    "section_id": "entity_id of the parent section when content_type is sentence"
+                    "section_id": "entity_id of the parent section when content_type is paragraph or sentence"
                 }},
                 ...
             ],
@@ -147,21 +164,19 @@ def build_memory_hint_section(memory_hints: list[dict] | None) -> str:
 
 
 def build_single_content_to_code_mapping_prompt(
-    content: str | Path,
+    content: str,
     repo_path: Path,
     context: str,
     memory_hints: list[dict] | None = None,
 ):
 
-    if isinstance(content, str): # Piece of text
-        memory_section = build_memory_hint_section(memory_hints)
+    memory_section = build_memory_hint_section(memory_hints)
 
-        return f"""
+    return f"""
             Map the provided piece of content from a scientific research paper to relevant code
             snippets in its associated code repository, OR determine that no such code exists.
 
-            The content could be text or a path to an image. The local path to the repository
-            will be provided. You may also be given surrounding context (nearby text, a caption,
+            The local path to the repository will be provided. You may also be given surrounding context (nearby text, a caption,
             or the paper abstract) to help disambiguate the selection.
 
             ## Content ##
@@ -396,92 +411,13 @@ def build_planner_prompt(
     )
 
 
-def build_resolver_menu_prompt(
-    content: str,
-    context: str,
-    candidates: List[dict],
-    max_snippets: int,
-):
-    """
-        Agent 2 (kind=menu) of the agent-localization pipeline.
-        This agent picks from the candidate spans for each candidate symbol that 
-        the Planner returned to narrow down the prediction to specific lines.
-        It does not perform any repository crawling.
-    """
-    return f"""
-        Narrow down where a piece of content from a scientific paper is implemented in its
-        code repository.
-
-        You do NOT have access to the repository. Instead you are given the output of the Planner,
-        which had access to a minimal version of the repository symbol map. The Planner result
-        includes a candidate set of symbols (classes, functions and methods) 
-        that likely contain the precise snippet of code that is the answer. This result was then augmented
-        to include more information about each candidate, likes its comment-delineated spans. 
-        Pick from this result alone. This is deliberate — this result already contains the structure
-        you would otherwise spend many tool calls discovering.
-
-        ## Content ##
-        {content}
-        ## End Content ##
-
-        ## Context ##
-        {context}
-        ## End Context ##
-
-        ## Candidates ## 
-        {candidates}
-        ## End Candidates ##  
-
-        ## Procedure ##
-        1. Investigate whether the candidates actually implement the content (read span text).
-        2. Set `verdict` to your final answer — you are authoritative, not the Planner.
-        3. Return up to {max_snippets} symbols only when `verdict` is "implemented".
-        Additional symbols are for genuine alternatives, not padding.
-
-        ## Verdicts ##
-        - "implemented": you confirmed code that genuinely implements the content; `symbols` must be non-empty.
-        - "not_implemented": the content should have code here, but nothing in the candidates (or repo) implements it; `symbols` must be [].
-        - "not_applicable": the content does not map to code; `symbols` must be [].
-
-        ## Anchor rules ##
-        - `filepath` must be copied exactly as it appears in the map, including directory.
-        - `name` must be a name that appears in the map for that file: a class
-        name (`CURLTrainer`), a qualified method name (`CURLTrainer.compute_loss`), or a
-        module-level function name (`run_worker`). Do not invent names, do not guess at
-        symbols the map does not list, and do not return a bare filename as an anchor.
-        - `spans` must be a list of indices corresponding to the candidates.spans that are most relevant to the content.
-        - If the correct symbol has no listed spans (a small function/method), 
-        reference the symbol and set `spans` to -1..
-
-
-        ## Output Format ##
-        Return just a JSON object. The first and last character of your output must be {{ and }}.
-        No prose outside the JSON.
-
-        {{
-            "reasoning": "What you inspected, what you rejected, and why you chose the verdict.",
-            "verdict": "implemented" | "not_implemented" | "not_applicable",
-            "symbols": [
-                {{
-                    "filepath": "path exactly as it appears in the map",
-                    "name": "CURLTrainer.compute_loss",
-                    "spans": [0,1],
-                    "confidence": "high" | "medium" | "low",
-                    "reason": "Briefly, what this symbol/span does that matches the content."
-                }}
-            ]
-        }}
-
-        When `verdict` is "not_implemented" or "not_applicable", `symbols` must be [].
-    """
-
 def build_resolver_crawl_prompt(
     content: str,
     context: str,
     planner_output: dict,
     max_snippets: int,
 ) -> str:
-    """Agent 2 (kind=guided-crawl): planner-informed repo investigation via repo-map tools."""
+    """Agent 2 (guided crawl): planner-informed repo investigation via repo-map tools."""
     return f"""
         Narrow down where a piece of content from a scientific paper is implemented in its
         code repository.

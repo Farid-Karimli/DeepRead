@@ -1,10 +1,8 @@
 import hashlib
-import io
 import json
 import logging
 import os
 from datetime import UTC, datetime
-from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, File, HTTPException, UploadFile, Response, Form, Query
@@ -12,9 +10,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 import uvicorn
-import asyncio
 
-from src.agent import Agent
 from src.mapping_inflight import (
     claim_mapping_inflight,
     get_mapping_inflight_task_id,
@@ -24,7 +20,6 @@ from src.celery_tasks import (
     analyze_paper_task, 
     celery, 
     test_task, 
-    process_pdf_task, 
     map_content_to_code_task, 
     map_code_to_content_task,
     copilot_chat_task,
@@ -56,7 +51,6 @@ from src.types import (
     StudyLogBatchRequest,
     StudySessionEndRequest,
     StudySessionStartRequest,
-    UserRecord,
 )
 from src.study_logging import (
     create_study_session,
@@ -156,42 +150,6 @@ app.add_middleware(
 )
 
 
-def _normalize_whitespace(text: str) -> str:
-    lines = text.split("\n")
-    text = "\n".join(lines)
-    return " ".join(text.split())
-
-
-def _paper_bytes_to_text(raw: bytes, filename: str | None = None) -> str:
-    """
-    Plain text: UTF-8 (with replacement if needed).
-    PDF: extract text via pypdf (not OCR; scanned PDFs may be empty).
-    """
-    if raw.startswith(b"%PDF-"):
-        from pypdf import PdfReader
-
-        reader = PdfReader(io.BytesIO(raw))
-        parts: list[str] = []
-        for page in reader.pages:
-            t = page.extract_text()
-            if t:
-                parts.append(t)
-        extracted = "\n\n".join(parts).strip()
-        if not extracted:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "Could not extract text from this PDF (it may be scanned or image-only). "
-                    "Try a text-based PDF or upload a .txt export."
-                ),
-            )
-        return extracted
-
-    try:
-        return raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return raw.decode("utf-8", errors="replace")
-
 @app.get("/")
 def read_root():
     return {"message": "Hello, World!"}
@@ -215,22 +173,6 @@ def task_status(task_id):
 def test():
     task = test_task.delay()
     return {"task_id": task.id}
-
-@app.get("/debug-env")
-async def debug_env():
-    anthropic_key = os.getenv("ANTHROPIC_API_KEY")
-    db_url = os.getenv("SUPABASE_URL")
-    db_key = os.getenv("SUPABASE_SECRET_KEY") or os.getenv("SUPABASE_KEY")
-    if anthropic_key and db_url and db_key:
-        # Just show the first 4 characters to confirm it's there
-        return {"status": "Loaded", "prefix": f"{anthropic_key[:4]}...", "db_url": f"{db_url[:4]}...", "db_key": f"{db_key[:4]}..."}
-    return {"status": "Not Found"}
-
-@app.get("/test-claude-code")
-def test_claude_code():
-    agent = Agent()
-    result = asyncio.run(agent._test_claude_code())
-    return {"result": result}
 
 ###################################
 ##### Users #######################
@@ -505,10 +447,7 @@ def get_paper_by_id(paper_id: str):
 
 @app.post("/analyze")
 def analyze_paper(file: UploadFile = File(...)): 
-    if not file.file:
-        raw = download_file(file.link)
-    else:
-        raw = file.file.read()
+    raw = file.file.read()
     paper_id = hashlib.sha256(raw).hexdigest()
     filename = file.filename
 
@@ -525,11 +464,7 @@ def analyze_paper(file: UploadFile = File(...)):
         }
         return {"paper_id": paper_id, "status": "SUCCESS", "result": result}
 
-    paper_content = _paper_bytes_to_text(raw, filename)
-    paper_content = _normalize_whitespace(paper_content)
-
     task = analyze_paper_task.delay(
-        paper_content=paper_content,
         paper_raw=raw,
         paper_id=paper_id,
         original_filename=file.filename,
@@ -539,17 +474,6 @@ def analyze_paper(file: UploadFile = File(...)):
 @app.get("/download_file")
 def download_file(link: str) -> Response:
     return Response(content=download_file_from_url(link), media_type="application/pdf")
-
-@app.post("/process_pdf")
-def process_pdf(file: UploadFile = File(...)):
-    if not file.file:
-        raw = download_file(file.link)
-    else:
-        raw = file.file.read()
-    task = process_pdf_task.delay(
-        file_raw=raw
-    )
-    return {"task_id": task.id}
 
 ##########################################
 ##### Ad-Hoc Mapping #######################

@@ -1,4 +1,4 @@
-import json
+import logging
 import os
 import subprocess
 import shutil
@@ -8,22 +8,10 @@ import base64
 from io import BytesIO
 from urllib.parse import urlparse
 
-from claude_agent_sdk.types import StreamEvent
-from pprint import pprint
 
-from pdf2image import convert_from_path, convert_from_bytes
-from pdf2image.exceptions import (
-    PDFInfoNotInstalledError,
-    PDFPageCountError,
-    PDFSyntaxError
-)
-from PIL import Image
+from pdf2image import convert_from_bytes
 
-async def print_event(event: StreamEvent, tool_state: dict) -> None:
-    if isinstance(event, StreamEvent):
-        event = event.event
-        print(json.dumps(event, indent=4))
-    return None
+logger = logging.getLogger(__name__)
 
 def clone_repo_to_temp_dir(repo_url: str) -> str:
     """
@@ -47,6 +35,70 @@ def clone_repo_to_temp_dir(repo_url: str) -> str:
         print(f"Repository already cloned to {repo_dir}")
 
     return repo_dir
+
+
+def extract_title_and_repo_url(analysis_result: dict | None) -> tuple[str, str]:
+    """
+    Pull (paper_title, github_repo_url) out of an Agent.analyze_paper result.
+    The top-level keys win; the copies inside ``code_result`` are the fallback.
+    A missing or non-string value comes back as "".
+    """
+    if not isinstance(analysis_result, dict):
+        return "", ""
+    code_result = analysis_result.get("code_result")
+    sources = [analysis_result]
+    if isinstance(code_result, dict):
+        sources.append(code_result)
+
+    def first_str(key: str) -> str:
+        for source in sources:
+            value = source.get(key)
+            if isinstance(value, str) and value:
+                return value
+        return ""
+
+    return first_str("paper_title"), first_str("github_repo_url")
+
+
+def find_github_repo_url(paper_raw: bytes, override_url: str | None = None) -> str:
+    """
+    Pick the paper's GitHub repository and return it as a normalized clone URL.
+
+    Tried in order:
+      1. ``override_url``, if given and it normalizes.
+      2. The first non-placeholder github.com link found in the PDF.
+      3. Brave search, with the candidate verified against the paper.
+    Raises ValueError if none of these yields a repository.
+    """
+    # Imported here: src.search imports this module, so a top-level import is circular.
+    from src.agent_utils import extract_github_urls_from_pdf, is_placeholder_github_url
+    from src.search import find_verified_github_repo
+
+    if override_url:
+        normalized_url = normalize_github_repo_url(override_url)
+        if normalized_url:
+            logger.info("find_github_repo_url: using override github URL=%s", normalized_url)
+            return normalized_url
+
+    try:
+        candidates = extract_github_urls_from_pdf(paper_raw)
+    except ValueError:
+        candidates = []
+    for candidate_url in candidates:
+        normalized_url = normalize_github_repo_url(candidate_url)
+        if not normalized_url:
+            continue
+        if is_placeholder_github_url(normalized_url):
+            logger.info("find_github_repo_url: skipping placeholder github URL=%s", normalized_url)
+            continue
+        logger.info("find_github_repo_url: using github URL from PDF=%s", normalized_url)
+        return normalized_url
+
+    repo_url = find_verified_github_repo(paper_raw)
+    if not repo_url:
+        raise ValueError("No GitHub repository URL found.")
+    logger.info("find_github_repo_url: using github URL (brave fallback)=%s", repo_url)
+    return repo_url
 
 
 def normalize_github_repo_url(repo_url: str | None) -> str | None:

@@ -38,6 +38,7 @@ if str(REPO_BACKEND) not in sys.path:
     sys.path.insert(0, str(REPO_BACKEND))
 
 from src.types import PaperRecord
+from src.utils import extract_title_and_repo_url
 
 
 @dataclass(frozen=True)
@@ -90,22 +91,6 @@ def _read_input(source: str, timeout: int) -> PaperUpload:
     return PaperUpload(source=str(local_path), filename=local_path.name, raw=local_path.read_bytes())
 
 
-def _extract_metadata(result: dict) -> tuple[str, str]:
-    title = result.get("paper_title")
-    link = result.get("github_repo_url")
-    code_result = result.get("code_result")
-    if not link and isinstance(code_result, dict):
-        link = code_result.get("github_repo_url")
-    if not title and isinstance(code_result, dict):
-        code_title = code_result.get("paper_title")
-        if isinstance(code_title, str):
-            title = code_title
-    return (
-        title if isinstance(title, str) else "",
-        link if isinstance(link, str) else "",
-    )
-
-
 def _output_path(out_dir: Path, filename: str, paper_id: str) -> Path:
     stem = Path(filename).stem or "paper"
     safe_stem = "".join(ch if ch.isalnum() or ch in {"-", "_"} else "_" for ch in stem)
@@ -138,7 +123,6 @@ async def _analyze_one(
     model: str,
     out_dir: Path,
     force: bool,
-    stream_events: bool,
     timeout: int,
 ) -> bool:
     started = time.perf_counter()
@@ -178,18 +162,16 @@ async def _analyze_one(
 
     papermage_result = papermage_process(file_input=upload.raw)
 
-    print("[step] running agent.analyze_paper with streamed events...")
+    print("[step] running agent.analyze_paper...")
     from src.agent import Agent
-    from src.utils import print_event
 
-    agent = Agent(model=model, stream_events=stream_events)
+    agent = Agent(model=model)
     result = await agent.analyze_paper(
         file_input=upload.raw,
         papermage_process_result=papermage_result,
-        on_event=print_event,
     )
 
-    title, link = _extract_metadata(result)
+    title, link = extract_title_and_repo_url(result)
     print(f"[info] paper_title={title!r}")
     print(f"[info] github_repo_url={link!r}")
     print("[step] upserting Supabase paper row...")
@@ -206,7 +188,7 @@ async def _analyze_one(
 
     unified_result = {
         "analysis": result,
-        "processed": papermage_result,
+        "processed": papermage_result.model_dump(mode="json"),
     }
     out_path = _output_path(out_dir, upload.filename, paper_id)
     out_path.write_text(json.dumps(unified_result, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -228,7 +210,6 @@ async def _run(args: argparse.Namespace) -> int:
     print(f"[info] total_inputs={len(inputs)}")
     print(f"[info] out_dir={args.out_dir}")
     print(f"[info] model={args.model}")
-    print(f"[info] stream_events={not args.no_events}")
     print(f"[info] force={args.force}")
 
     successes = 0
@@ -242,7 +223,6 @@ async def _run(args: argparse.Namespace) -> int:
                 model=args.model,
                 out_dir=args.out_dir,
                 force=args.force,
-                stream_events=not args.no_events,
                 timeout=args.timeout,
             )
             successes += int(ok)
@@ -287,11 +267,6 @@ def main() -> None:
         "--force",
         action="store_true",
         help="Re-run Papermage + agent and upsert even when a Supabase paper row already exists.",
-    )
-    parser.add_argument(
-        "--no-events",
-        action="store_true",
-        help="Disable printing streamed Claude Agent SDK events.",
     )
     parser.add_argument(
         "--continue-on-error",

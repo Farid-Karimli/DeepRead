@@ -279,3 +279,46 @@ class RepoMap(BaseModel):
             "symbol_table_names": len(self.symbols),
             "blocks": blocks,
         }
+
+
+# --------------------------------------------------------------------------- #
+# LLM outputs: validated once where the model's reply is parsed
+# --------------------------------------------------------------------------- #
+
+
+class PlannerCandidate(BaseModel):
+    """A file and anchor symbol the planner thinks implements the content."""
+
+    filepath: str
+    anchor_symbol: str
+    confidence: str = ""
+    reason: str = ""
+
+
+class PlannerOutput(BaseModel):
+    reasoning: str = ""
+    verdict: str = ""
+    candidates: list[PlannerCandidate] = Field(default_factory=list)
+
+
+class PlannerResult(PlannerOutput):
+    """The planner's reply plus how the call went; handed to the resolver."""
+
+    generate_metrics: dict[str, Any] = Field(default_factory=dict)
+
+
+class ResolverSymbol(BaseModel):
+    """A symbol the resolver picked, with indices into its `candidate_spans()`
+    menu (-1 means the whole symbol)."""
+
+    filepath: str
+    name: str
+    spans: list[int]
+    confidence: str = ""
+    reason: str = ""
+
+
+class ResolverOutput(BaseModel):
+    reasoning: str = ""
+    verdict: str = ""
+    symbols: list[ResolverSymbol] = Field(default_factory=list)
