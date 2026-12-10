@@ -1,7 +1,7 @@
 """OpenAI Responses API helpers for the planner and guided-crawl resolver.
 
 GPT models use this the same way Claude uses `AsyncAnthropic.messages.create`:
-one structured call (planner / menu) or a tool loop then a structured final
+one structured call (planner) or a tool loop then a structured final
 call (crawl). Prompt caching is explicit: a stable prefix with a breakpoint,
 plus a per-paper `prompt_cache_key`.
 """

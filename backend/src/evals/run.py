@@ -238,9 +238,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--pipeline",
-        choices=["planner_only", "planner_menu", "planner_crawl"],
+        choices=["planner_only", "planner_crawl"],
         default=None,
-        help="Two-agent pipeline: planner_only | planner_menu | planner_crawl",
+        help="Two-agent pipeline: planner_only | planner_crawl",
     )
     parser.add_argument(
         "--memory",

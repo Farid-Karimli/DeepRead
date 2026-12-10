@@ -23,7 +23,7 @@ logger.setLevel(logging.INFO)
 
 init_weave()
 
-PipelineKind = Literal["planner_only", "planner_menu", "planner_crawl"]
+PipelineKind = Literal["planner_only", "planner_crawl"]
 
 
 class PlanResolvePipeline:
@@ -33,7 +33,7 @@ class PlanResolvePipeline:
         self,
         model: str = "sonnet",
         temperature: float = 0.0,
-        kind: PipelineKind = "planner_menu",
+        kind: PipelineKind = "planner_crawl",
         resolve_model: str | None = None,
         cache_dir: str | Path = DEFAULT_CACHE_DIR,
     ) -> None:
@@ -45,14 +45,10 @@ class PlanResolvePipeline:
             model=model, temperature=temperature, cache_dir=cache_dir
         )
         rmodel = resolve_model or model
-        resolver_kind = (
-            "menu" if kind == "planner_menu" else "guided-crawl"
-        )
         self.resolver = Resolver(
             model=rmodel,
             temperature=temperature,
             cache_dir=cache_dir,
-            kind=resolver_kind,
         )
 
     @op(name="pipeline_map_content_to_code")
@@ -160,7 +156,7 @@ class PlanResolvePipeline:
             process_metrics["num_tool_calls"] = last.get("tool_calls", 0)
             process_metrics["resolver_tool_turns"] = last.get("tool_turns")
             process_metrics["resolver_llm_duration_s"] = last.get("duration_s")
-            # The resolver (menu/crawl) tracks its own token usage internally
+            # The resolver tracks its own token usage internally
             # (`Resolver._last_metrics["usage"]`) but it was previously dropped
             # here, so `evaluate.py`'s token/cost rollups only ever saw the
             # planner's usage. Persist it under its own key (paired with

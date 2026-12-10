@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from typing import List
 
 _LLM_PAPERMAGE_SCHEMA = """
         Root object (PaperMageResult):
@@ -394,92 +393,13 @@ def build_planner_prompt(
     )
 
 
-def build_resolver_menu_prompt(
-    content: str,
-    context: str,
-    candidates: List[dict],
-    max_snippets: int,
-):
-    """
-        Agent 2 (kind=menu) of the agent-localization pipeline.
-        This agent picks from the candidate spans for each candidate symbol that 
-        the Planner returned to narrow down the prediction to specific lines.
-        It does not perform any repository crawling.
-    """
-    return f"""
-        Narrow down where a piece of content from a scientific paper is implemented in its
-        code repository.
-
-        You do NOT have access to the repository. Instead you are given the output of the Planner,
-        which had access to a minimal version of the repository symbol map. The Planner result
-        includes a candidate set of symbols (classes, functions and methods) 
-        that likely contain the precise snippet of code that is the answer. This result was then augmented
-        to include more information about each candidate, likes its comment-delineated spans. 
-        Pick from this result alone. This is deliberate — this result already contains the structure
-        you would otherwise spend many tool calls discovering.
-
-        ## Content ##
-        {content}
-        ## End Content ##
-
-        ## Context ##
-        {context}
-        ## End Context ##
-
-        ## Candidates ## 
-        {candidates}
-        ## End Candidates ##  
-
-        ## Procedure ##
-        1. Investigate whether the candidates actually implement the content (read span text).
-        2. Set `verdict` to your final answer — you are authoritative, not the Planner.
-        3. Return up to {max_snippets} symbols only when `verdict` is "implemented".
-        Additional symbols are for genuine alternatives, not padding.
-
-        ## Verdicts ##
-        - "implemented": you confirmed code that genuinely implements the content; `symbols` must be non-empty.
-        - "not_implemented": the content should have code here, but nothing in the candidates (or repo) implements it; `symbols` must be [].
-        - "not_applicable": the content does not map to code; `symbols` must be [].
-
-        ## Anchor rules ##
-        - `filepath` must be copied exactly as it appears in the map, including directory.
-        - `name` must be a name that appears in the map for that file: a class
-        name (`CURLTrainer`), a qualified method name (`CURLTrainer.compute_loss`), or a
-        module-level function name (`run_worker`). Do not invent names, do not guess at
-        symbols the map does not list, and do not return a bare filename as an anchor.
-        - `spans` must be a list of indices corresponding to the candidates.spans that are most relevant to the content.
-        - If the correct symbol has no listed spans (a small function/method), 
-        reference the symbol and set `spans` to -1..
-
-
-        ## Output Format ##
-        Return just a JSON object. The first and last character of your output must be {{ and }}.
-        No prose outside the JSON.
-
-        {{
-            "reasoning": "What you inspected, what you rejected, and why you chose the verdict.",
-            "verdict": "implemented" | "not_implemented" | "not_applicable",
-            "symbols": [
-                {{
-                    "filepath": "path exactly as it appears in the map",
-                    "name": "CURLTrainer.compute_loss",
-                    "spans": [0,1],
-                    "confidence": "high" | "medium" | "low",
-                    "reason": "Briefly, what this symbol/span does that matches the content."
-                }}
-            ]
-        }}
-
-        When `verdict` is "not_implemented" or "not_applicable", `symbols` must be [].
-    """
-
 def build_resolver_crawl_prompt(
     content: str,
     context: str,
     planner_output: dict,
     max_snippets: int,
 ) -> str:
-    """Agent 2 (kind=guided-crawl): planner-informed repo investigation via repo-map tools."""
+    """Agent 2 (guided crawl): planner-informed repo investigation via repo-map tools."""
     return f"""
         Narrow down where a piece of content from a scientific paper is implemented in its
         code repository.

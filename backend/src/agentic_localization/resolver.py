@@ -9,7 +9,7 @@ from anthropic import AsyncAnthropic
 from src.agent_utils import resolver_schema
 from src.config import ANTHROPIC_API_KEY
 from src.observability import init_weave, log_summary, op
-from src.prompts import build_resolver_crawl_prompt, build_resolver_menu_prompt
+from src.prompts import build_resolver_crawl_prompt
 from src.types import CodeSnippet, ContentToCodeResult
 from src.utils import clone_repo_to_temp_dir
 
@@ -106,12 +106,10 @@ class Resolver:
         model: str = "sonnet",
         temperature: float = 0.0,
         cache_dir: str | Path = DEFAULT_CACHE_DIR,
-        kind: str = "menu",  # menu | guided-crawl
     ) -> None:
         self.model = model
         self.temperature = temperature
         self.cache_dir = cache_dir
-        self.kind = kind
         self._client = AsyncAnthropic(api_key=ANTHROPIC_API_KEY)
         self._last_metrics: dict | None = None
 
@@ -166,143 +164,9 @@ class Resolver:
         repo_map: RepoMap,
         repo_root: Path,
     ) -> ContentToCodeResult:
-        if self.kind == "menu":
-            return await self._resolve_menu(
-                content, context, candidates, repo_map, repo_root
-            )
-        if self.kind == "guided-crawl":
-            return await self._resolve_guided_crawl(
-                content, context, candidates, repo_map, repo_root
-            )
-        raise ValueError(f"unknown resolver kind: {self.kind}")
-
-    @op(name="resolver_resolve_menu")
-    async def _resolve_menu(
-        self,
-        content: str,
-        context: str,
-        candidates: PlannerResult,
-        repo_map: RepoMap,
-        repo_root: Path,
-    ) -> ContentToCodeResult:
-        # The menu goes into the prompt only; the planner's candidates stay as-is.
-        menu_candidates = []
-        for candidate in candidates.candidates:
-            symbol_record = (
-                repo_map.symbol(candidate.anchor_symbol, filepath=candidate.filepath)
-                if candidate.anchor_symbol
-                else None
-            )
-            spans = (
-                [
-                    {"index": i, **s.model_dump()}
-                    for i, s in enumerate(symbol_record.candidate_spans())
-                ]
-                if symbol_record
-                else []
-            )
-            menu_candidates.append({**candidate.model_dump(), "spans": spans})
-
-        prompt = build_resolver_menu_prompt(
-            content=content,
-            context=context,
-            candidates=menu_candidates,
-            max_snippets=5,
+        return await self._resolve_guided_crawl(
+            content, context, candidates, repo_map, repo_root
         )
-
-        model_id = resolve_model(self.model)
-        logger.info(
-            "resolve_menu: chars=%d est_tokens=~%d planner_candidates=%d model=%s",
-            len(prompt),
-            estimate_tokens(prompt),
-            len(menu_candidates),
-            model_id,
-        )
-
-        started_at = time.perf_counter()
-        if is_openai_model(model_id):
-            output, usage = await self._resolve_menu_openai(prompt, model_id)
-            api = "openai"
-        else:
-            output, usage = await self._resolve_menu_anthropic(prompt, model_id)
-            api = "anthropic"
-        symbols = output.symbols
-
-        llm_duration_s = round(time.perf_counter() - started_at, 3)
-        menu_metrics = {
-            "duration_s": llm_duration_s,
-            "model": model_id,
-            "api": api,
-            "kind": "menu",
-            "tool_calls": 0,
-            "prompt_chars": len(prompt),
-            "prompt_est_tokens": estimate_tokens(prompt),
-            "usage": usage,
-            "num_symbols": len(symbols),
-            "planner_candidates": len(menu_candidates),
-        }
-        log_summary("resolver_resolve_menu", menu_metrics)
-        self._last_metrics = menu_metrics
-        logger.info(
-            "resolve_menu: done duration=%.2fs symbols=%s in=%s out=%s",
-            llm_duration_s,
-            len(symbols),
-            (usage or {}).get("input_tokens"),
-            (usage or {}).get("output_tokens"),
-        )
-
-        snippets = self.resolve_spans(symbols, repo_map=repo_map, repo_root=repo_root)
-        self._log_prediction_summary(snippets)
-        return _pack_resolver_result(output, snippets)
-
-    async def _resolve_menu_anthropic(
-        self, prompt: str, model_id: str
-    ) -> tuple[ResolverOutput, dict | None]:
-        create_kwargs = {
-            "model": model_id,
-            "max_tokens": 4096,
-            "system": RESOLVER_SYSTEM_PROMPT,
-            "messages": [{"role": "user", "content": prompt}],
-            "output_config": {
-                "format": {"type": "json_schema", "schema": resolver_schema},
-            },
-        }
-        if supports_temperature(model_id):
-            create_kwargs["temperature"] = self.temperature
-        message = await self._client.messages.create(**create_kwargs)
-        raw_text = extract_anthropic_text(message.content)
-        output = parse_llm_output(raw_text, ResolverOutput, "resolve_menu")
-        return output, _usage_dict(message.usage)
-
-    async def _resolve_menu_openai(
-        self, prompt: str, model_id: str
-    ) -> tuple[ResolverOutput, dict | None]:
-        from .openai_api import (
-            PROMPT_CACHE_TTL,
-            cached_developer_message,
-            get_openai_client,
-            json_schema_text,
-            output_text,
-            prompt_cache_key,
-            usage_from_responses,
-            user_message,
-        )
-
-        prefix = RESOLVER_SYSTEM_PROMPT
-        response = await get_openai_client().responses.create(
-            model=model_id,
-            input=[cached_developer_message(prefix), user_message(prompt)],
-            text=json_schema_text(
-                name="resolver_result", schema=resolver_schema, strict=False
-            ),
-            prompt_cache_key=prompt_cache_key("menu", prefix),
-            prompt_cache_options={"mode": "explicit", "ttl": PROMPT_CACHE_TTL},
-            max_output_tokens=4096,
-            store=False,
-        )
-        raw_text = output_text(response)
-        output = parse_llm_output(raw_text, ResolverOutput, "resolve_menu")
-        return output, usage_from_responses(response.usage)
 
     @op(name="resolver_resolve_crawl")
     async def _resolve_guided_crawl(
