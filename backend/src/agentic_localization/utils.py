@@ -39,7 +39,7 @@ def resolve_model(model: str) -> str:
 # silently ignoring it, so callers must omit the kwarg entirely instead of
 # passing 0.0. (GPT models are unaffected here; the Responses API path does
 # not pass this Anthropic-specific kwarg.)
-NO_TEMPERATURE_MODELS = frozenset({"claude-opus-5", "claude-sonnet-5"})
+NO_TEMPERATURE_MODELS = frozenset({"claude-opus-5", "claude-sonnet-5", "claude-sonnet-5-5"})
 
 
 def extract_anthropic_text(content: list) -> str:
