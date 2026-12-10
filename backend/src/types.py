@@ -25,7 +25,7 @@ class CodeSnippet(BaseModel):
 
 
 class ContentEntity(BaseModel):
-    content_type: Literal["section", "sentence", "equation"]
+    content_type: Literal["section", "paragraph", "sentence", "equation"]
     entity_id: str
     # Stage 1 returns ids only; hydrate_entity_contents fills this from PaperMage.
     content: str = ""
@@ -39,7 +39,7 @@ class KeyEntitiesResult(BaseModel):
 
 class CodeEntityMatch(BaseModel):
     entity_id: str
-    content_type: Literal["section", "sentence", "equation"] = "section"
+    content_type: Literal["section", "paragraph", "sentence", "equation"] = "section"
     content: str = ""
     section_id: str | None = None
     reasoning: str | None = None
@@ -121,6 +121,9 @@ class ParagraphEntity(BaseModel):
     paragraph_content: str
     page_index: int
     box: BoxModel
+    # Ids of the section's sentences that lie inside this paragraph. Empty for results
+    # processed before this field existed.
+    sentence_ids: List[str] = Field(default_factory=list)
 
 class EquationEntity(BaseModel):
     entity_id: str
@@ -295,7 +298,7 @@ class PaperEntityRef(BaseModel):
 
     type: Literal["paper_entity"] = "paper_entity"
     entity_id: str = Field(min_length=1)
-    entity_type: Literal["section", "sentence", "equation"]
+    entity_type: Literal["section", "paragraph", "sentence", "equation"]
     section_id: str | None = None
     label: str = Field(min_length=1)
 

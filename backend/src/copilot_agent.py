@@ -582,6 +582,21 @@ def _resolve_paper_entity(
                     ),
                     citation=citation,
                 )
+    elif ref.entity_type == "paragraph":
+        for section in result.sections:
+            for paragraph in section.paragraphs:
+                if paragraph.entity_id == ref.entity_id:
+                    citation = ref.model_copy(
+                        update={"section_id": section.entity_id}
+                    )
+                    return _ResolvedContext(
+                        text=(
+                            f"Paper paragraph {paragraph.entity_id} "
+                            f"(section {section.entity_id}):\n"
+                            f"{paragraph.paragraph_content}"
+                        ),
+                        citation=citation,
+                    )
     elif ref.entity_type == "sentence":
         for section in result.sections:
             for sentence in section.sentences:

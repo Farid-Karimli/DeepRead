@@ -270,7 +270,8 @@ def test_hydrate_entity_contents():
                 "section_content": "We train a model. It uses ResNet.",
                 "page_index": 0,
                 "box": {"page": 0, "l": 0, "t": 0, "w": 1, "h": 1},
-                "paragraphs": [],
+                "paragraphs": [{"entity_id": "prg_1", "paragraph_content": "We train a model. It uses ResNet.",
+                                "page_index": 0, "box": {"page": 0, "l": 0, "t": 0, "w": 1, "h": 1}}],
                 "sentences": [
                     {
                         "entity_id": "sen_1",
@@ -292,8 +293,11 @@ def test_hydrate_entity_contents():
         ContentEntity(content_type="section", entity_id="sec_1"),
         ContentEntity(content_type="sentence", entity_id="sen_2", section_id="sec_1"),
         ContentEntity(content_type="equation", entity_id="eq_0"),
+        ContentEntity(content_type="paragraph", entity_id="prg_1"),
     ]
     hydrate_entity_contents(entities, papermage)
+    assert entities[3].content == "We train a model. It uses ResNet."
+    assert entities[3].section_id == "sec_1"
     assert entities[0].content == "We train a model. It uses ResNet."
     assert entities[1].content == "It uses ResNet."
     assert entities[1].section_id == "sec_1"
@@ -349,8 +353,9 @@ def test_prepare_papermage_result_for_llm_strips_boxes_and_parent_text():
                 "section_content": "body",
                 "page_index": 0,
                 "box": {"page": 0, "l": 0, "t": 0, "w": 1, "h": 1},
-                "paragraphs": [{"entity_id": "prg_0", "paragraph_content": "p", "page_index": 0,
-                                "box": {"page": 0, "l": 0, "t": 0, "w": 1, "h": 1}}],
+                "paragraphs": [{"entity_id": "prg_0", "paragraph_content": "Method We train.", "page_index": 0,
+                                "box": {"page": 0, "l": 0, "t": 0, "w": 1, "h": 1},
+                                "sentence_ids": ["sen_1"]}],
                 "sentences": [
                     {
                         "entity_id": "sen_1",
@@ -365,9 +370,16 @@ def test_prepare_papermage_result_for_llm_strips_boxes_and_parent_text():
     llm_view = prepare_papermage_result_for_llm(papermage)
     section = llm_view["sections"][0]
     assert "section_content" not in section
-    assert "paragraphs" not in section
+    # Text only on sentences, nested section > paragraph > sentence; no loose sentences left over.
+    assert section["paragraphs"] == [
+        {
+            "entity_id": "prg_0",
+            "page_index": 0,
+            "sentences": [{"entity_id": "sen_1", "sentence_content": " We train.", "page_index": 0}],
+        }
+    ]
+    assert section["sentences"] == []
     assert "box" not in section
-    assert "box" not in section["sentences"][0]
     assert "box" not in llm_view["equations"][0]
 
 

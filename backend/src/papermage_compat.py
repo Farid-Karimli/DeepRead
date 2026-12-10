@@ -50,7 +50,7 @@ def hydrate_entity_contents(
     entities: list[ContentEntity],
     papermage: PaperMageResult,
 ) -> list[ContentEntity]:
-    """Fill in ``content`` (and a sentence's parent ``section_id``) on stage-1 entities, which carry only ids."""
+    """Fill in ``content`` (and a paragraph's or sentence's parent ``section_id``) on stage-1 entities, which carry only ids."""
     sections = papermage.sections
 
     for entity in entities:
@@ -71,21 +71,22 @@ def hydrate_entity_contents(
                 raise ValueError(f"Could not find section for {entity_id} in canonical papermage.")
             entity.content = section.section_content
 
-        else:  # sentence: look in the stated parent section first, then in every section
+        else:  # paragraph or sentence: look in the stated parent section first, then in every section
+            is_paragraph = entity.content_type == "paragraph"
             parent = next((sec for sec in sections if sec.entity_id == entity.section_id), None)
             search_order = ([parent] if parent is not None else []) + sections
-            section, sentence = next(
+            section, found = next(
                 (
-                    (sec, sent)
+                    (sec, item)
                     for sec in search_order
-                    for sent in sec.sentences
-                    if sent.entity_id == entity_id
+                    for item in (sec.paragraphs if is_paragraph else sec.sentences)
+                    if item.entity_id == entity_id
                 ),
                 (None, None),
             )
-            if sentence is None:
-                raise ValueError(f"Could not find sentence {entity_id} in canonical papermage.")
-            entity.content = sentence.sentence_content
+            if found is None:
+                raise ValueError(f"Could not find {entity.content_type} {entity_id} in canonical papermage.")
+            entity.content = found.paragraph_content if is_paragraph else found.sentence_content
             if not entity.section_id:
                 entity.section_id = section.entity_id
 
@@ -94,27 +95,45 @@ def hydrate_entity_contents(
 
 def prepare_papermage_result_for_llm(papermage: PaperMageResult) -> dict:
     """
-    The view of a PaperMage result that the key-section LLM reads, as a plain dict
-    for writing to JSON: boxes, section_content and paragraphs are dropped, sections
-    like Introduction/References are skipped, and each section header is removed
-    from its sentences.
+    The view of a PaperMage result that the key-section LLM reads, as a plain dict for
+    writing to JSON. Text appears only on sentences, nested section > paragraph > sentence;
+    sentences that lie in no paragraph (or every sentence, for results without paragraph
+    links) stay directly under the section. Boxes and section_content are dropped, sections
+    like Introduction/References are skipped, and each section header is removed from its
+    sentences.
     """
     view = papermage.model_dump(exclude={
         "equations": {"__all__": {"box": True}},
-        "sections": {"__all__": {
-            "box": True,
-            "section_content": True,
-            "paragraphs": True,
-            "sentences": {"__all__": {"box": True}},
-        }},
+        "sections": True,
     })
     kept = []
-    for section in view["sections"]:
-        header = section["section_header"].strip()
+    for section in papermage.sections:
+        header = section.section_header.strip()
         if _EXCLUDE_HEADERS.match(header):
             continue
-        for sentence in section["sentences"]:
-            sentence["sentence_content"] = sentence["sentence_content"].replace(header, "")
-        kept.append(section)
+        loose = {
+            sentence.entity_id: {
+                "entity_id": sentence.entity_id,
+                "sentence_content": sentence.sentence_content.replace(header, ""),
+                "page_index": sentence.page_index,
+            }
+            for sentence in section.sentences
+        }
+        paragraphs = []
+        for paragraph in section.paragraphs:
+            inside = [loose.pop(sid) for sid in paragraph.sentence_ids if sid in loose]
+            if inside:
+                paragraphs.append({
+                    "entity_id": paragraph.entity_id,
+                    "page_index": paragraph.page_index,
+                    "sentences": inside,
+                })
+        kept.append({
+            "entity_id": section.entity_id,
+            "section_header": section.section_header,
+            "page_index": section.page_index,
+            "paragraphs": paragraphs,
+            "sentences": list(loose.values()),
+        })
     view["sections"] = kept
     return view

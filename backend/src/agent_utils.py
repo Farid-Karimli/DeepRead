@@ -40,11 +40,13 @@ key_section_schema = {
 }
 
 _CONTENT_TYPE_ENUM = ["section", "sentence", "equation"]
+# Stage 1 may also pick a whole paragraph; code-to-paper matches stay on _CONTENT_TYPE_ENUM.
+_STAGE1_CONTENT_TYPE_ENUM = ["section", "paragraph", "sentence", "equation"]
 
 _ENTITY_ITEM_SCHEMA = {
     "type": "object",
     "properties": {
-        "content_type": {"type": "string", "enum": _CONTENT_TYPE_ENUM},
+        "content_type": {"type": "string", "enum": _STAGE1_CONTENT_TYPE_ENUM},
         "entity_id": {"type": "string"},
         #"content": {"type": "string"},
         "section_id": {"type": "string"},
@@ -81,7 +83,7 @@ _MATCH_ITEM_SCHEMA = {
     "type": "object",
     "properties": {
         "entity_id": {"type": "string"},
-        "content_type": {"type": "string", "enum": _CONTENT_TYPE_ENUM},
+        "content_type": {"type": "string", "enum": _STAGE1_CONTENT_TYPE_ENUM},
         "content": {"type": "string"},
         "section_id": {"type": "string"},
         "reasoning": {

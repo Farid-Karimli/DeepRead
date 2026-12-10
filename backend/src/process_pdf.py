@@ -45,6 +45,11 @@ def entity_to_box_model(doc, entity) -> BoxModel | None:
     return BoxModel(page=box.page, l=box.l, t=box.t, w=box.w, h=box.h)
 
 
+def _span_overlap(a: list[Span], b: list[Span]) -> int:
+    """Number of characters two span lists have in common."""
+    return sum(max(0, min(x.end, y.end) - max(x.start, y.start)) for x in a for y in b)
+
+
 def get_section_sentences_and_paragraphs(
     doc, body_start: int, body_end: int
 ) -> Tuple[List[SentenceEntity], List[ParagraphEntity]]:
@@ -55,6 +60,7 @@ def get_section_sentences_and_paragraphs(
     body = Entity(spans=[Span(body_start, body_end)])
 
     sentences: List[SentenceEntity] = []
+    sentence_spans: dict[str, list[Span]] = {}
     for sent in doc.intersect_by_span(body, name=SentencesFieldName):
         box_model = entity_to_box_model(doc, sent)
         if box_model is None:
@@ -68,8 +74,10 @@ def get_section_sentences_and_paragraphs(
                 box=box_model,
             )
         )
+        sentence_spans[f"sen_{sent.id}"] = sent.spans
 
     paragraphs: List[ParagraphEntity] = []
+    paragraph_spans: dict[str, list[Span]] = {}
     for para in doc.intersect_by_span(body, name=ParagraphsFieldName):
         box_model = entity_to_box_model(doc, para)
         if box_model is None:
@@ -83,6 +91,19 @@ def get_section_sentences_and_paragraphs(
                 box=box_model,
             )
         )
+        paragraph_spans[f"prg_{para.id}"] = para.spans
+
+    # Each sentence belongs to the paragraph it overlaps most (by text span), if any.
+    by_id = {p.entity_id: p for p in paragraphs}
+    for sentence in sentences:
+        overlaps = {
+            pid: _span_overlap(sentence_spans[sentence.entity_id], spans)
+            for pid, spans in paragraph_spans.items()
+            if pid in by_id
+        }
+        best = max(overlaps, key=overlaps.get, default=None)
+        if best is not None and overlaps[best] > 0:
+            by_id[best].sentence_ids.append(sentence.entity_id)
 
     return sentences, paragraphs
 

@@ -15,7 +15,15 @@ _LLM_PAPERMAGE_SCHEMA = """
             "entity_id": string,                  // e.g. "abstract", "sec_12"
             "section_header": string,
             "page_index": number,                 // zero-based page of the section header
-            "sentences": [SentenceEntity, ...]      // sentences in this section (text lives here, not on the section)
+            "paragraphs": [ParagraphEntity, ...],   // paragraphs in this section, in reading order
+            "sentences": [SentenceEntity, ...]      // sentences in this section that are not inside any paragraph above
+        }}
+
+        ParagraphEntity:
+        {{
+            "entity_id": string,                  // e.g. "prg_40"
+            "page_index": number,
+            "sentences": [SentenceEntity, ...]      // the paragraph's sentences (text lives here, not on the paragraph)
         }}
 
         SentenceEntity:
@@ -32,9 +40,9 @@ _LLM_PAPERMAGE_SCHEMA = """
             "page_index": number,
         }}
 
-        Sections do not include section_content in this file — read sentence_content under each section instead.
+        Sections and paragraphs carry no text of their own — read sentence_content on the sentences beneath them.
+        A paragraph's text is the concatenation of its sentences; a section's text is its paragraphs' sentences plus its own sentences.
         Equations live only in the top-level "equations" array.
-        Matching tips: prefer sentences for precise spans; if the match is broad, return a section entity_id.
 """
 
 
@@ -48,7 +56,7 @@ def build_identify_key_sections_prompt(
         These pieces of content should be ones that aid the reader in understanding the implementation and enable them to compare side-by-side.
 
         You'll be provided the processed paper content from PaperMage as a JSON file path, with sections, sentences and equations.
-        Each piece of content is referenced by an entity_id. Sentences are nested within sections; equations are top-level.
+        Each piece of content is referenced by an entity_id. Paragraphs and sentences are nested within sections; equations are top-level.
 
         The schema of the JSON file is the following:
 {_LLM_PAPERMAGE_SCHEMA}
@@ -57,6 +65,16 @@ def build_identify_key_sections_prompt(
         {papermage_result_path}
         ### End Processed Paper JSON File Path ###
 
+        ## Choosing the entity type ##
+        Readers compare the paper and the code side by side, so a highlight is most useful when it covers
+        just the text that explains a piece of code. When a concrete class, function or loss corresponds to
+        a particular paragraph or sentence, we suggest returning that paragraph or sentence rather than the
+        whole section it sits in. For example, if a section has one paragraph per method and each method is
+        implemented by its own class, one entity per paragraph tends to work better than a single section entity.
+        A section entity can still be a good fit when the section as a whole corresponds to something
+        higher-level, such as a file, a module or an end-to-end pipeline, or when no single paragraph or
+        sentence stands out. Use your judgment; these are suggestions rather than rules.
+
         ## Output Format ##
         Return just a JSON object. The first and last character of your output must be {{ and }}. No prose.
 
@@ -64,9 +82,9 @@ def build_identify_key_sections_prompt(
         {{
             "entities": [
                 {{
-                    "content_type": "section" | "sentence" | "equation",
+                    "content_type": "section" | "paragraph" | "sentence" | "equation",
                     "entity_id": "entity_id as it appears in the context",
-                    "section_id": "entity_id of the parent section when content_type is sentence"
+                    "section_id": "entity_id of the parent section when content_type is paragraph or sentence"
                 }},
                 ...
             ],
